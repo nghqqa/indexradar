@@ -1,0 +1,125 @@
+import sys
+import types
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+# Allow running unit tests on lightweight local setups where psycopg is only installed in Docker/CI
+if "psycopg" not in sys.modules:
+    try:
+        import psycopg  # noqa: F401
+    except ImportError:
+        psycopg_mod = types.ModuleType("psycopg")
+        psycopg_rows = types.ModuleType("psycopg.rows")
+        psycopg_rows.dict_row = object()
+        psycopg_mod.rows = psycopg_rows
+        pool_mod = types.ModuleType("psycopg_pool")
+        pool_mod.ConnectionPool = object
+        sys.modules["psycopg"] = psycopg_mod
+        sys.modules["psycopg.rows"] = psycopg_rows
+        sys.modules["psycopg_pool"] = pool_mod
+
+from fastapi import HTTPException  # noqa: E402
+
+import auditor  # noqa: E402
+import log_parser  # noqa: E402
+import main as app_main  # noqa: E402
+import umami_service  # noqa: E402
+
+
+class TestCoreLogic(unittest.TestCase):
+    def test_bot_classification_priority(self):
+        self.assertEqual(log_parser.classify_bot("Mozilla/5.0 (compatible; OAI-SearchBot/1.0)"), ("OAI-SearchBot", "ai"))
+        self.assertEqual(log_parser.classify_bot("Mozilla/5.0 (compatible; ClaudeBot/1.0)"), ("ClaudeBot", "ai"))
+        self.assertEqual(log_parser.classify_bot("Mozilla/5.0 (compatible; Googlebot/2.1)"), ("Googlebot", "search_global"))
+        self.assertEqual(log_parser.classify_bot("Mozilla/5.0 (compatible; Baiduspider/2.0)"), ("Baiduspider", "search_cn"))
+        self.assertIsNone(log_parser.classify_bot("Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36"))
+
+    def test_tsv_log_parsing(self):
+        line = (
+            "2026-12-29T10:15:30+08:00\texample.com\t203.0.113.10\t200\tGET\t"
+            "/guides/seo/?utm=1\t0.042\t-\tMozilla/5.0 (compatible; PerplexityBot/1.0)"
+        )
+        parsed = log_parser._parse_line(line, is_tsv=True, fallback_domain="unknown")
+        self.assertIsNotNone(parsed)
+        ts, domain, bot_name, bot_cat, status, path, resp_ms, _ = parsed
+        self.assertEqual(domain, "example.com")
+        self.assertEqual((bot_name, bot_cat), ("PerplexityBot", "ai"))
+        self.assertEqual(status, 200)
+        self.assertEqual(path, "/guides/seo/")
+        self.assertAlmostEqual(resp_ms, 42.0, places=2)
+        self.assertEqual(ts.hour, 10)
+
+    def test_robots_ai_policy_parser(self):
+        robots_allow = """
+        User-agent: OAI-SearchBot
+        User-agent: GPTBot
+        User-agent: PerplexityBot
+        Allow: /
+
+        User-agent: ClaudeBot
+        Disallow: /
+
+        Sitemap: https://example.com/sitemap.xml
+        """
+        res = auditor._parse_robots_ai_policy(robots_allow)
+        self.assertTrue(res["present"])
+        self.assertTrue(res["has_sitemap_ref"])
+        self.assertEqual(res["explicit_ai_allow"], 3)
+        self.assertEqual(res["blocked_ai_bots"], ["ClaudeBot"])
+
+    def test_sitemap_count_and_hreflang(self):
+        xml = """
+        <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+                xmlns:xhtml="http://www.w3.org/1999/xhtml">
+          <url>
+            <loc>https://example.com/</loc>
+            <xhtml:link rel="alternate" hreflang="en" href="https://example.com/" />
+          </url>
+          <url><loc>https://example.com/zh/</loc></url>
+        </urlset>
+        """
+        cnt, has_hreflang = auditor._extract_sitemap_count(xml)
+        self.assertEqual(cnt, 2)
+        self.assertTrue(has_hreflang)
+
+    def test_referrer_classification(self):
+        self.assertEqual(umami_service._classify_referrer("chatgpt.com"), ("ai", "ChatGPT"))
+        self.assertEqual(umami_service._classify_referrer("www.google.com"), ("search_global", "Google"))
+        self.assertEqual(umami_service._classify_referrer("www.baidu.com"), ("search_cn", "百度"))
+        self.assertEqual(umami_service._classify_referrer(None)[0], "direct")
+
+    def test_login_rate_limit_window(self):
+        ip = "198.51.100.77"
+        app_main._clear_login_failures(ip)
+        t0 = 1000.0
+        for i in range(app_main.LOGIN_RATE_MAX_FAILURES):
+            app_main._check_login_rate_limit(ip, now=t0 + i)
+            app_main._record_login_failure(ip, now=t0 + i)
+        with self.assertRaises(HTTPException) as ctx:
+            app_main._check_login_rate_limit(ip, now=t0 + 20)
+        self.assertEqual(ctx.exception.status_code, 429)
+        app_main._check_login_rate_limit(ip, now=t0 + app_main.LOGIN_RATE_WINDOW_SECONDS + 20)
+        app_main._clear_login_failures(ip)
+
+    def test_public_domain_ssrf_guard(self):
+        for bad in ("localhost", "127.0.0.1", "169.254.169.254", "db.internal", "printer.local"):
+            with self.assertRaises(HTTPException):
+                app_main._validate_public_domain(bad)
+
+        private_addr = [(2, 1, 6, "", ("10.0.0.5", 443))]
+        with patch("main.socket.getaddrinfo", return_value=private_addr):
+            with self.assertRaises(HTTPException):
+                app_main._validate_public_domain("internal.example.com")
+
+        public_addr = [(2, 1, 6, "", ("93.184.216.34", 443))]
+        with patch("main.socket.getaddrinfo", return_value=public_addr):
+            self.assertEqual(app_main._validate_public_domain("https://Example.com/path"), "example.com")
+
+
+if __name__ == "__main__":
+    unittest.main()

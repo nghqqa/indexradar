@@ -1,9 +1,13 @@
 import asyncio
+from collections import deque
 import datetime
 import hmac
+import ipaddress
 import logging
 import os
 import re
+import socket
+import time
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -61,6 +65,89 @@ COOKIE_NAME = "seo_hub_session"
 serializer = URLSafeTimedSerializer(SESSION_SECRET, salt="seo-hub-auth")
 scheduler = AsyncIOScheduler(timezone="Asia/Shanghai")
 audit_lock = asyncio.Lock()
+
+LOGIN_RATE_WINDOW_SECONDS = 300
+LOGIN_RATE_MAX_FAILURES = 10
+_login_failures: dict[str, deque[float]] = {}
+_RESERVED_HOST_SUFFIXES = (".local", ".localhost", ".internal", ".lan", ".home.arpa")
+
+
+def _client_ip(request: Request) -> str:
+    xff = (request.headers.get("x-forwarded-for") or "").split(",", 1)[0].strip()
+    if xff:
+        return xff
+    xri = (request.headers.get("x-real-ip") or "").strip()
+    if xri:
+        return xri
+    return request.client.host if request.client else "unknown"
+
+
+def _prune_login_failures(ip: str, now: float) -> deque[float]:
+    q = _login_failures.get(ip)
+    if q is None:
+        return deque()
+    cutoff = now - LOGIN_RATE_WINDOW_SECONDS
+    while q and q[0] < cutoff:
+        q.popleft()
+    if not q:
+        _login_failures.pop(ip, None)
+    return q
+
+
+def _check_login_rate_limit(ip: str, now: float | None = None) -> None:
+    ts = time.monotonic() if now is None else now
+    q = _prune_login_failures(ip, ts)
+    if len(q) >= LOGIN_RATE_MAX_FAILURES:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="登录尝试过于频繁，请 5 分钟后再试",
+        )
+
+
+def _record_login_failure(ip: str, now: float | None = None) -> None:
+    ts = time.monotonic() if now is None else now
+    if len(_login_failures) > 2048 and ip not in _login_failures:
+        _login_failures.clear()
+    q = _prune_login_failures(ip, ts)
+    q.append(ts)
+    _login_failures[ip] = q
+
+
+def _clear_login_failures(ip: str) -> None:
+    _login_failures.pop(ip, None)
+
+
+def _validate_public_domain(raw_domain: str) -> str:
+    dom = raw_domain.strip().lower().removeprefix("https://").removeprefix("http://").split("/", 1)[0]
+    dom = dom.split(":", 1)[0].rstrip(".")
+    if not dom or dom == "localhost" or dom.endswith(_RESERVED_HOST_SUFFIXES):
+        raise HTTPException(status_code=400, detail="不允许添加本地或内网保留域名")
+    try:
+        ipaddress.ip_address(dom)
+        raise HTTPException(status_code=400, detail="请填写公网域名而非 IP 地址")
+    except ValueError:
+        pass
+    if not re.match(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$", dom):
+        raise HTTPException(status_code=400, detail="域名格式不正确")
+    try:
+        infos = socket.getaddrinfo(dom, 443, type=socket.SOCK_STREAM)
+        for info in infos:
+            ip_obj = ipaddress.ip_address(info[4][0])
+            if (
+                ip_obj.is_private
+                or ip_obj.is_loopback
+                or ip_obj.is_link_local
+                or ip_obj.is_multicast
+                or ip_obj.is_reserved
+                or ip_obj.is_unspecified
+            ):
+                raise HTTPException(status_code=400, detail="目标域名解析至非公网地址，已拒绝添加")
+    except HTTPException:
+        raise
+    except OSError:
+        # Allow adding domains whose DNS is temporarily unreachable from this container
+        pass
+    return dom
 
 
 async def _scheduled_log_sync():
@@ -150,6 +237,10 @@ async def lifespan(app: FastAPI):
         replace_existing=True,
     )
     scheduler.start()
+    if ADMIN_PASSWORD in ("change-me-now", "admin", "password", "123456"):
+        logger.warning("SECURITY WARNING: ADMIN_PASSWORD is using a weak/default value! Update .env immediately.")
+    if "default-secret" in SESSION_SECRET or len(SESSION_SECRET) < 16:
+        logger.warning("SECURITY WARNING: SESSION_SECRET is using a weak/default value! Set a strong random secret in .env.")
     logger.info("%s started (audit=%dm, log_sync=%ds)", APP_NAME, AUDIT_INTERVAL_MINUTES, LOG_SYNC_INTERVAL_SECONDS)
     try:
         yield
@@ -219,8 +310,12 @@ async def auth_status(request: Request):
 
 @app.post("/api/auth/login")
 async def login(payload: LoginPayload, response: Response, request: Request):
+    ip = _client_ip(request)
+    _check_login_rate_limit(ip)
     if not hmac.compare_digest(payload.password, ADMIN_PASSWORD):
+        _record_login_failure(ip)
         raise HTTPException(status_code=401, detail="密码不正确")
+    _clear_login_failures(ip)
     token = serializer.dumps({"role": "admin"})
     is_https = request.headers.get("x-forwarded-proto") == "https" or request.url.scheme == "https"
     response.set_cookie(
@@ -612,9 +707,7 @@ async def list_sites():
 
 @app.post("/api/sites", dependencies=[Depends(require_auth)])
 async def create_site(payload: SiteCreatePayload):
-    dom = payload.domain.strip().lower().removeprefix("https://").removeprefix("http://").split("/", 1)[0]
-    if not re.match(r"^[a-z0-9.-]+\.[a-z]{2,}$", dom):
-        raise HTTPException(status_code=400, detail="域名格式不正确")
+    dom = await asyncio.to_thread(_validate_public_domain, payload.domain)
     with get_seo_conn() as conn:
         try:
             row = conn.execute(

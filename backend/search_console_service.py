@@ -563,7 +563,12 @@ def get_search_console_report(days: int = 30, domain: str = "all", provider: str
 
     dom_filter_sql = ""
     dom_params: list[Any] = []
+    page_dom_filter_sql = ""
+    page_dom_params: list[Any] = []
+    gsc_scope = "all"
     if domain and domain != "all":
+        page_dom_filter_sql = " AND domain = %s"
+        page_dom_params = [domain]
         gsc_root = (
             cfg.get("gsc_site_url", "")
             .replace("sc-domain:", "")
@@ -572,12 +577,14 @@ def get_search_console_report(days: int = 30, domain: str = "all", provider: str
             .strip("/")
             .lower()
         )
-        if gsc_root and (domain == gsc_root or domain.endswith("." + gsc_root)):
-            dom_filter_sql = " AND (domain = %s OR domain = %s)"
+        if gsc_root and domain != gsc_root and domain.endswith("." + gsc_root):
+            dom_filter_sql = " AND (domain = %s OR (provider = 'gsc' AND domain = %s))"
             dom_params = [domain, gsc_root]
+            gsc_scope = "root_domain_fallback"
         else:
             dom_filter_sql = " AND domain = %s"
             dom_params = [domain]
+            gsc_scope = "exact"
 
     prov_filter_sql = ""
     prov_params: list[Any] = []
@@ -615,11 +622,11 @@ def get_search_console_report(days: int = 30, domain: str = "all", provider: str
             f"""
             SELECT provider, domain, page_url, clicks, impressions, ctr, avg_position, synced_at
             FROM sc_page_stats
-            WHERE window_days = 28 {dom_filter_sql} {prov_filter_sql}
+            WHERE window_days = 28 {page_dom_filter_sql} {prov_filter_sql}
             ORDER BY clicks DESC, impressions DESC
             LIMIT 100
             """,
-            [*dom_params, *prov_params],
+            [*page_dom_params, *prov_params],
         ).fetchall()
 
         snap_rows = conn.execute(
@@ -725,6 +732,7 @@ def get_search_console_report(days: int = 30, domain: str = "all", provider: str
             "bing_impressions": bing_imps,
             "bing_indexed_total": bing_indexed_total,
             "opportunities_count": len(opportunities),
+            "gsc_scope": gsc_scope,
         },
         "daily_series": [date_map[k] for k in sorted(date_map.keys())],
         "top_queries": queries_out,

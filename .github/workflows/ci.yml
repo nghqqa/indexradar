@@ -20,10 +20,11 @@ jobs:
       - name: Install dependencies
         run: pip install -r backend/requirements.txt
 
-      - name: Syntax & import check
+      - name: Syntax, import & unit test check
         run: |
-          python -m compileall -q backend scripts
+          python -m compileall -q backend scripts tests
           PYTHONPATH=backend python -c "import config, db, auditor, log_parser, umami_service, growth_service, search_console_service, main; print('All modules imported cleanly')"
+          PYTHONPATH=backend python -m unittest discover -s tests -v
 
       - name: Validate docker-compose.yml
         run: |

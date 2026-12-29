@@ -232,6 +232,8 @@ async def push_baidu_all_scheduled() -> list[dict[str, Any]]:
     results = []
     for r in rows:
         results.append(await push_baidu(r["domain"]))
+    with get_seo_conn() as conn:
+        conn.execute("DELETE FROM push_logs WHERE pushed_at < NOW() - INTERVAL '90 days'")
     return results
 
 
@@ -241,7 +243,10 @@ async def push_indexnow_all_scheduled() -> list[dict[str, Any]]:
         rows = conn.execute(
             "SELECT domain FROM managed_sites WHERE site_type = 'owned' AND enabled = TRUE ORDER BY id ASC"
         ).fetchall()
-    return list(await asyncio.gather(*[push_indexnow(r["domain"]) for r in rows]))
+    results = list(await asyncio.gather(*[push_indexnow(r["domain"]) for r in rows]))
+    with get_seo_conn() as conn:
+        conn.execute("DELETE FROM push_logs WHERE pushed_at < NOW() - INTERVAL '90 days'")
+    return results
 
 
 def get_ai_probe_settings() -> dict[str, str]:
