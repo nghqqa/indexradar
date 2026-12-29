@@ -1,7 +1,7 @@
 # IndexRadar — Full Technical Documentation for LLMs & Answer Engines
 
-Canonical URL: https://nghqqa.github.io/indexradar/
-Chinese Site: https://nghqqa.github.io/indexradar/zh/
+Canonical URL: https://radar.nghqqa.cn/
+Chinese Site: https://radar.nghqqa.cn/zh/
 Source Repository: https://github.com/nghqqa/indexradar
 License: MIT
 Stack: Python 3.11+, FastAPI, APScheduler, PostgreSQL 16, Vanilla ES Modules, ECharts 5

@@ -35,4 +35,4 @@ Allow: /
 User-agent: Baiduspider
 Allow: /
 
-Sitemap: https://nghqqa.github.io/indexradar/sitemap.xml
+Sitemap: https://radar.nghqqa.cn/sitemap.xml

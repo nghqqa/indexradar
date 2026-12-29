@@ -2,7 +2,7 @@
 
 **Self-hosted multi-site SEO & GEO (AI Search) observability, crawler radar, and indexing console — built to run on a 1–2 GB RAM VPS (~55 MiB container footprint).**
 
-[Website](https://nghqqa.github.io/indexradar/) · [English](./README.md) · [简体中文](./README_CN.md) · [中文官网](https://nghqqa.github.io/indexradar/zh/)
+[Website](https://radar.nghqqa.cn/) · [English](./README.md) · [简体中文](./README_CN.md) · [中文官网](https://radar.nghqqa.cn/zh/)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f172a.svg)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2563eb.svg)](https://www.python.org/)
