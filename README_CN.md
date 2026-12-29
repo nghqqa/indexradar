@@ -8,7 +8,7 @@
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2563eb.svg)](https://www.python.org/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Compose-0ea5e9.svg)](./docker-compose.yml)
 
-![IndexRadar 站群总览控制台](./docs/screenshots/overview.png)
+![IndexRadar 站群总览控制台](./docs/screenshots/zh/overview.png)
 
 ---
 
@@ -16,11 +16,11 @@
 
 | 14 项 SEO & GEO 评分矩阵 | 搜索 & AI 爬虫雷达 |
 | :---: | :---: |
-| ![14 项 SEO & GEO 评分矩阵](./docs/screenshots/audits.png) | ![搜索与 AI 爬虫雷达](./docs/screenshots/bots.png) |
+| ![14 项 SEO & GEO 评分矩阵](./docs/screenshots/zh/audits.png) | ![搜索与 AI 爬虫雷达](./docs/screenshots/zh/bots.png) |
 
 | 官方搜索引擎表现（Google Search Console & Bing Webmaster） |
 | :---: |
-| ![GSC 与 Bing 搜索表现](./docs/screenshots/search-console.png) |
+| ![GSC 与 Bing 搜索表现](./docs/screenshots/zh/search-console.png) |
 
 ---
 
@@ -41,7 +41,7 @@
 - **搜索 & AI 爬虫雷达**：按小时统计 AI / 海外搜索 / 国内搜索抓取趋势、Top 抓取路径、最近 4xx/5xx 报错样本。
 - **官方搜索表现（GSC + Bing）**：双引擎曝光/点击/CTR/平均排名曲线、Top 搜索词、Top 落地页、CTR 优化机会词雷达与 Sitemap 错误监控。
 - **自动推送与可见度拨测**：一键/定时向 IndexNow 与百度提交全站 Sitemap URL；区分品牌词（Brand）与非品牌拉新痛点词（Non-Brand）监测 Bing 排名与大模型引用率。
-- **可选 Umami 流量归因集成**：不依赖 Umami 即可独立运行；如果服务器已有 Umami，只需填写 `UMAMI_DB_URL` 即可只读聚合国内外访客占比、ChatGPT / Perplexity / DeepSeek / Kimi 等 AI 引流来源与落地页 CTA 转化。
+- **可选 Umami 流量归因集成 & 中英双语 UI**：内置 **EN / 中文** 自动识别与顶栏一键切换；不依赖 Umami 即可独立运行；如果服务器已有 Umami，只需填写 `UMAMI_DB_URL` 即可只读聚合国内外访客占比、ChatGPT / Perplexity / DeepSeek / Kimi 等 AI 引流来源与落地页 CTA 转化。
 
 ---
 

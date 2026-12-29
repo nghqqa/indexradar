@@ -47,7 +47,7 @@ Traditional SEO dashboards only look at classic Google keywords. In 2026, indie 
 | **IndexNow & Baidu Push Engine** | One-click or scheduled Sitemap URL submission to IndexNow (Bing/Yandex/Naver/Seznam) and Baidu Push API with automatic cursor rotation under daily quotas. |
 | **GEO Citation Probing** | Tracks Brand vs. Non-Brand queries across Bing Web search and RAG-grounded LLM answers (DeepSeek / OpenAI-compatible API). |
 | **Optional Umami Traffic Bridge** | Optionally connects read-only to your existing Umami PostgreSQL database to correlate AI referrals (ChatGPT, Perplexity, Claude, DeepSeek, Kimi, etc.) and CN vs. Overseas traffic. |
-| **Ultra-Lightweight Footprint** | FastAPI + vanilla ES modules + ECharts + PostgreSQL 16; app container runs at **~55 MiB RAM** (`mem_limit: 128m`). |
+| **Ultra-Lightweight & Bilingual UI** | FastAPI + vanilla ES modules + ECharts + PostgreSQL 16; built-in **EN / 中文** auto-detected interface with one-click switcher; app container runs at **~55 MiB RAM** (`mem_limit: 128m`). |
 
 ---
 

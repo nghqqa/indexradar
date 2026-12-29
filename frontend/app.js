@@ -1,8 +1,18 @@
+import {
+  getLang,
+  setLang,
+  t,
+  applyStaticI18n,
+  formatNumber,
+  translateChannelLabel,
+} from "./i18n.js?v=1";
+
 const state = {
   tab: "overview",
   days: 7,
   domain: "all",
   search: "",
+  auth: null,
   overview: null,
   bots: null,
   traffic: null,
@@ -18,24 +28,23 @@ const state = {
   drawerAssetText: "",
 };
 
-const TAB_TITLES = {
-  overview: "站群总览",
-  audits: "SEO & GEO 体检",
-  bots: "搜索 & AI 爬虫雷达",
-  traffic: "全球流量归因",
-  "search-console": "搜索表现 (GSC / Bing)",
-  growth: "推送与可见度",
-  sites: "站点与标杆管理",
+const CAT_CLS = {
+  ai: "pill-blue",
+  search_global: "pill-ok",
+  search_cn: "pill-warn",
+  referral: "",
+  internal: "",
+  direct: "",
 };
 
-const CAT_LABELS = {
-  ai: { text: "AI 爬虫", cls: "pill-blue" },
-  search_global: { text: "海外搜索", cls: "pill-ok" },
-  search_cn: { text: "国内搜索", cls: "pill-warn" },
-  referral: { text: "外链推荐", cls: "" },
-  internal: { text: "站群互跳", cls: "" },
-  direct: { text: "直接访问", cls: "" },
-};
+function catInfo(cat) {
+  const key = `cat.${cat}`;
+  const label = t(key);
+  return {
+    text: label === key ? cat : label,
+    cls: CAT_CLS[cat] || "",
+  };
+}
 
 const AVATAR_PALETTES = [
   ["#eff6ff", "#1d4ed8"],
@@ -59,7 +68,7 @@ function esc(v) {
 }
 
 function fmtNum(n) {
-  return Number(n || 0).toLocaleString("zh-CN");
+  return formatNumber(n);
 }
 
 function scoreTone(score) {
@@ -134,7 +143,44 @@ window.addEventListener("resize", () => {
   Object.values(state.charts).forEach((c) => c && c.resize());
 });
 
-// ---------- 导航与筛选 ----------
+function updateBrandTitle() {
+  const appName = state.auth?.app_name || "IndexRadar";
+  const sub = state.auth?.app_subtitle || t("app.defaultSubtitle");
+  document.title = `${appName} · ${sub}`;
+  const sm = $("#sidebar-brand-meta");
+  if (sm && !state.auth?.app_subtitle) sm.textContent = t("app.defaultSubtitle");
+}
+
+function updateLastAuditMeta() {
+  const sites = state.overview?.sites || state.sites || [];
+  const latestAudit = sites.map((s) => s.checked_at).filter(Boolean).sort().pop();
+  $("#last-sync-meta").textContent = latestAudit
+    ? t("top.lastAudit", { time: latestAudit.slice(5, 16).replace("T", " ") })
+    : "";
+}
+
+function switchLanguage(lang) {
+  setLang(lang, true);
+  applyStaticI18n(document);
+  updateBrandTitle();
+  $("#page-title").textContent = t(`tab.${state.tab}`);
+  updateLastAuditMeta();
+  if (state.sites.length) syncDomainSelector(state.sites);
+
+  if (state.tab === "overview" && state.overview) renderOverview(state.overview);
+  if (state.tab === "audits" && state.overview) renderAuditMatrix(state.overview.sites);
+  if (state.tab === "bots" && state.bots) renderBots(state.bots);
+  if (state.tab === "traffic" && state.traffic) renderTraffic(state.traffic);
+  if (state.tab === "growth" && state.growth) renderGrowth(state.growth);
+  if (state.tab === "search-console" && state.sc) renderSearchConsole(state.sc);
+  if (state.tab === "sites" && state.sites.length) renderSites(state.sites);
+
+  if (!$("#drawer-backdrop").hidden && state.drawerSiteId) {
+    openSiteDrawer(state.drawerSiteId, state.drawerTab);
+  }
+}
+
+// ---------- Navigation & Filtering ----------
 function closeMobileNav() {
   $("#sidebar").classList.remove("open");
   $("#sidebar-scrim").hidden = true;
@@ -142,12 +188,14 @@ function closeMobileNav() {
 
 function switchTab(tab) {
   state.tab = tab;
-  $("#page-title").textContent = TAB_TITLES[tab] || tab;
+  $("#page-title").textContent = t(`tab.${tab}`);
   $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
-  // 仅在爬虫、流量与官方搜索表现页显示单站过滤下拉，减少视觉噪声
   const showDomFilter = tab === "bots" || tab === "traffic" || tab === "search-console";
+  const showSearchFilter = tab === "overview" || tab === "audits";
   $("#domain-filter-wrap").hidden = !showDomFilter;
+  const searchWrap = $("#search-filter-wrap");
+  if (searchWrap) searchWrap.hidden = !showSearchFilter;
   closeMobileNav();
   loadActiveTab();
 }
@@ -168,14 +216,14 @@ async function loadActiveTab() {
       await loadSites();
     }
   } catch (err) {
-    if (err.message !== "Unauthorized") toast(`加载失败：${err.message}`);
+    if (err.message !== "Unauthorized") toast(t("msg.loadFail", { msg: err.message }));
   }
 }
 
 function syncDomainSelector(sites) {
   const sel = $("#global-domain");
   const cur = state.domain;
-  const opts = ['<option value="all">全部站点</option>'];
+  const opts = [`<option value="all">${esc(t("top.allSites"))}</option>`];
   sites
     .filter((s) => s.site_type === "owned")
     .forEach((s) => {
@@ -186,14 +234,13 @@ function syncDomainSelector(sites) {
   state.domain = sel.value;
 }
 
-// ---------- 1. 总览 & 2. 体检矩阵 ----------
+// ---------- 1. Overview & 2. Audit Matrix ----------
 async function loadOverview() {
   const data = await api(`/api/overview?days=${state.days}`);
   state.overview = data;
   state.sites = data.sites;
   syncDomainSelector(data.sites);
-  const latestAudit = data.sites.map((s) => s.checked_at).filter(Boolean).sort().pop();
-  $("#last-sync-meta").textContent = latestAudit ? `最近体检 ${latestAudit.slice(5, 16).replace("T", " ")}` : "";
+  updateLastAuditMeta();
   renderOverview(data);
   renderAuditMatrix(data.sites);
 }
@@ -204,8 +251,8 @@ function renderOverview(data) {
   $("#overview-kpis").innerHTML = `
     <div class="metric-cell">
       <div class="metric-top">
-        <span class="metric-label">站群综合评分</span>
-        <span class="pill ${k.avg_overall_score >= 85 ? "pill-ok" : "pill-warn"}">自有 ${k.owned_total} 站</span>
+        <span class="metric-label">${esc(t("ov.kpiScore"))}</span>
+        <span class="pill ${k.avg_overall_score >= 85 ? "pill-ok" : "pill-warn"}">${esc(t("ov.kpiOwned", { n: k.owned_total }))}</span>
       </div>
       <div class="metric-val-row">
         <span class="metric-value num">${k.avg_overall_score}</span>
@@ -215,35 +262,35 @@ function renderOverview(data) {
     </div>
     <div class="metric-cell">
       <div class="metric-top">
-        <span class="metric-label">在线健康率</span>
-        ${offlineCount > 0 ? `<span class="pill pill-err">${offlineCount} 异常</span>` : `<span class="pill pill-ok">全部 200</span>`}
+        <span class="metric-label">${esc(t("ov.kpiOnline"))}</span>
+        ${offlineCount > 0 ? `<span class="pill pill-err">${esc(t("ov.kpiOffline", { n: offlineCount }))}</span>` : `<span class="pill pill-ok">${esc(t("ov.kpiAll200"))}</span>`}
       </div>
       <div class="metric-val-row">
         <span class="metric-value num">${k.owned_online} / ${k.owned_total}</span>
       </div>
-      <div class="metric-foot">每小时自动巡检 HTTPS 与 SSL</div>
+      <div class="metric-foot">${esc(t("ov.kpiAutoCheck"))}</div>
     </div>
     <div class="metric-cell">
       <div class="metric-top">
-        <span class="metric-label">全站访客 · 近 ${data.days} 天</span>
-        <span class="pill">海外 ${k.overseas_ratio}%</span>
+        <span class="metric-label">${esc(t("ov.kpiVisitors", { days: data.days }))}</span>
+        <span class="pill">${esc(t("ov.kpiOverseas", { pct: k.overseas_ratio }))}</span>
       </div>
       <div class="metric-val-row">
         <span class="metric-value num">${fmtNum(k.visitors)}</span>
         <span class="metric-unit">UV</span>
       </div>
-      <div class="metric-foot num">PV <strong>${fmtNum(k.pageviews)}</strong> · 自然引流 <strong>${fmtNum(k.search_referrals + k.ai_referrals)}</strong></div>
+      <div class="metric-foot num">PV <strong>${fmtNum(k.pageviews)}</strong> · ${esc(t("ov.kpiOrganic"))} <strong>${fmtNum(k.search_referrals + k.ai_referrals)}</strong></div>
     </div>
     <div class="metric-cell">
       <div class="metric-top">
-        <span class="metric-label">搜索 &amp; AI 爬虫抓取</span>
-        ${k.bot_error_hits > 0 ? `<span class="pill pill-warn">${k.bot_error_hits} 异常</span>` : `<span class="pill pill-blue">AI ${fmtNum(k.bot_ai_hits)}</span>`}
+        <span class="metric-label">${esc(t("ov.kpiBots"))}</span>
+        ${k.bot_error_hits > 0 ? `<span class="pill pill-warn">${esc(t("ov.kpiBotErr", { n: k.bot_error_hits }))}</span>` : `<span class="pill pill-blue">AI ${fmtNum(k.bot_ai_hits)}</span>`}
       </div>
       <div class="metric-val-row">
         <span class="metric-value num">${fmtNum(k.bot_total_hits)}</span>
-        <span class="metric-unit">次</span>
+        <span class="metric-unit">${esc(t("ov.kpiHitsUnit"))}</span>
       </div>
-      <div class="metric-foot num">AI <strong>${fmtNum(k.bot_ai_hits)}</strong> · 海外 <strong>${fmtNum(k.bot_global_search_hits)}</strong> · 国内 <strong>${fmtNum(k.bot_cn_search_hits)}</strong></div>
+      <div class="metric-foot num">${t("ov.kpiBotBreak", { ai: fmtNum(k.bot_ai_hits), sg: fmtNum(k.bot_global_search_hits), sc: fmtNum(k.bot_cn_search_hits) })}</div>
     </div>
   `;
 
@@ -258,7 +305,7 @@ function renderOverview(data) {
     const bMap = Object.fromEntries((data.bot_trend || []).map((x) => [x.bucket, x]));
     c.setOption({
       tooltip: { trigger: "axis", ...CHART_TOOLTIP },
-      grid: { top: 14, left: 38, right: 16, bottom: 26 },
+      grid: { top: 14, left: 42, right: 16, bottom: 26 },
       xAxis: {
         type: "category",
         data: labels,
@@ -274,7 +321,7 @@ function renderOverview(data) {
       },
       series: [
         {
-          name: "人类 PV",
+          name: t("ov.legPv"),
           type: "line",
           smooth: 0.35,
           showSymbol: false,
@@ -290,7 +337,7 @@ function renderOverview(data) {
           },
         },
         {
-          name: "传统搜索爬虫",
+          name: t("ov.legSearch"),
           type: "line",
           smooth: 0.35,
           showSymbol: false,
@@ -300,7 +347,7 @@ function renderOverview(data) {
           itemStyle: { color: "#0071e3" },
         },
         {
-          name: "AI 爬虫",
+          name: t("ov.legAi"),
           type: "line",
           smooth: 0.35,
           showSymbol: false,
@@ -313,9 +360,9 @@ function renderOverview(data) {
     });
   }
 
-  // 优先整改雷达
+  // Priority Action Radar
   const actions = data.priority_actions || [];
-  $("#priority-count").textContent = `${actions.length} 项`;
+  $("#priority-count").textContent = t("ov.countItems", { n: actions.length });
   const plist = $("#priority-list");
   if (!actions.length) {
     plist.innerHTML = `
@@ -323,11 +370,11 @@ function renderOverview(data) {
         <div class="healthy-icon">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
-        <h4 class="healthy-title">全站 P0 / P1 短板已清零</h4>
-        <p class="healthy-desc">自有 ${k.owned_total} 个站点的核心元标签、Sitemap、llms.txt 与 AI 爬虫策略均处于健康状态。建议持续观察爬虫抓取走势并推送新页面。</p>
+        <h4 class="healthy-title">${esc(t("ov.healthyTitle"))}</h4>
+        <p class="healthy-desc">${esc(t("ov.healthyDesc", { n: k.owned_total }))}</p>
         <div class="healthy-actions">
-          <button class="btn btn-secondary btn-xs" data-jump-tab="growth">前往主动推送</button>
-          <button class="btn btn-secondary btn-xs" data-jump-tab="bots">查看爬虫雷达</button>
+          <button class="btn btn-secondary btn-xs" data-jump-tab="growth">${esc(t("ov.btnToPush"))}</button>
+          <button class="btn btn-secondary btn-xs" data-jump-tab="bots">${esc(t("ov.btnToBots"))}</button>
         </div>
       </div>`;
   } else {
@@ -346,7 +393,7 @@ function renderOverview(data) {
       .join("");
   }
 
-  // 全站综合态势表
+  // Fleet Health Matrix Table
   const q = state.search.trim().toLowerCase();
   const filtered = data.sites.filter(
     (s) => !q || s.domain.toLowerCase().includes(q) || s.name.toLowerCase().includes(q)
@@ -356,7 +403,7 @@ function renderOverview(data) {
       const tone = scoreTone(s.overall_score);
       const stHtml =
         s.http_status == null
-          ? `<span class="pill">未体检</span>`
+          ? `<span class="pill">${esc(t("ov.unaudited"))}</span>`
           : s.http_status === 200
           ? `<span class="status-line num"><span class="dot-ok"></span>200 · ${s.ttfb_ms ?? "-"}ms</span>`
           : `<span class="pill pill-err">HTTP ${s.http_status}</span>`;
@@ -378,11 +425,11 @@ function renderOverview(data) {
             <div class="site-meta">
               <div class="site-name-row">
                 <span>${esc(s.name)}</span>
-                ${s.site_type === "benchmark" ? `<span class="pill pill-blue">标杆</span>` : ""}
+                ${s.site_type === "benchmark" ? `<span class="pill pill-blue">${esc(t("ov.benchmark"))}</span>` : ""}
               </div>
               <div class="site-domain-row mono">
                 <span>${esc(s.domain)}</span>
-                <a class="ext-link" href="https://${esc(s.domain)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="新标签打开">↗</a>
+                <a class="ext-link" href="https://${esc(s.domain)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(t("ov.openNewTab"))}">↗</a>
               </div>
             </div>
           </div>
@@ -399,7 +446,7 @@ function renderOverview(data) {
         <td class="col-right num">${s.site_type === "benchmark" ? "—" : `<strong>${fmtNum(s.visitors)}</strong> <span style="color:var(--ink-3)">/ ${fmtNum(s.pageviews)}</span>`}</td>
         <td class="col-right num">${s.site_type === "benchmark" ? "—" : `<strong>${fmtNum(s.bot_hits)}</strong> <span style="color:var(--accent)">(${fmtNum(s.ai_bot_hits)} AI)</span>`}</td>
         <td class="col-right">
-          <button class="btn btn-secondary btn-xs" data-open-site="${s.id}">工作台</button>
+          <button class="btn btn-secondary btn-xs" data-open-site="${s.id}">${esc(t("ov.workbench"))}</button>
         </td>
       </tr>`;
     })
@@ -421,7 +468,7 @@ function renderAuditMatrix(sites) {
           <div class="site-id">
             ${siteAvatarHtml(s.domain, s.name)}
             <div class="site-meta">
-              <div class="site-name-row">${esc(s.name)} ${s.site_type === "benchmark" ? `<span class="pill pill-blue">标杆</span>` : ""}</div>
+              <div class="site-name-row">${esc(s.name)} ${s.site_type === "benchmark" ? `<span class="pill pill-blue">${esc(t("ov.benchmark"))}</span>` : ""}</div>
               <div class="site-domain-row mono">${esc(s.domain)}</div>
             </div>
           </div>
@@ -434,26 +481,29 @@ function renderAuditMatrix(sites) {
         </td>
         <td class="col-right num">${s.seo_score ?? "-"}</td>
         <td class="col-right num">${s.geo_score ?? "-"}</td>
-        <td class="col-right num">${s.text_length < 600 ? `<span class="pill pill-err">${fmtNum(s.text_length)}</span>` : fmtNum(s.text_length) + " 字"}</td>
-        <td class="col-right num">${s.has_sitemap ? fmtNum(s.sitemap_urls) + " 页" : `<span class="ck-err">缺失</span>`}</td>
+        <td class="col-right num">${s.text_length < 600 ? `<span class="pill pill-err">${fmtNum(s.text_length)}</span>` : esc(t("au.chars", { n: fmtNum(s.text_length) }))}</td>
+        <td class="col-right num">${s.has_sitemap ? esc(t("au.pages", { n: fmtNum(s.sitemap_urls) })) : `<span class="ck-err">${esc(t("au.missing"))}</span>`}</td>
         <td class="col-right num">${s.hreflang_count || 0}</td>
         <td class="col-right num">${ld > 0 ? ld : `<span class="ck-err">0</span>`}</td>
         <td class="col-center">${yn(s.has_robots)}</td>
         <td class="col-center">${yn(s.has_llms)}</td>
         <td class="col-center">${yn(s.has_llms_full, false)}</td>
         <td class="col-center">${yn(s.supports_markdown, false)}</td>
-        <td class="col-right num">${s.ssl_days_left != null ? (s.ssl_days_left <= 14 ? `<span class="pill pill-err">${s.ssl_days_left}天</span>` : `${s.ssl_days_left}天`) : "—"}</td>
-        <td class="col-right"><button class="btn btn-secondary btn-xs" data-open-site="${s.id}">诊断</button></td>
+        <td class="col-right num">${s.ssl_days_left != null ? (s.ssl_days_left <= 14 ? `<span class="pill pill-err">${esc(t("au.days", { n: s.ssl_days_left }))}</span>` : esc(t("au.days", { n: s.ssl_days_left }))) : "—"}</td>
+        <td class="col-right"><button class="btn btn-secondary btn-xs" data-open-site="${s.id}">${esc(t("au.diagnose"))}</button></td>
       </tr>`;
     })
     .join("");
 }
 
-// ---------- 3. 爬虫雷达 ----------
+// ---------- 3. Bot Radar ----------
 async function loadBots() {
   const data = await api(`/api/bots?days=${state.days}&domain=${encodeURIComponent(state.domain)}`);
   state.bots = data;
+  renderBots(data);
+}
 
+function renderBots(data) {
   const catMap = Object.fromEntries((data.by_category || []).map((x) => [x.bot_category, x]));
   const ai = catMap.ai?.hits || 0;
   const sg = catMap.search_global?.hits || 0;
@@ -462,24 +512,24 @@ async function loadBots() {
 
   $("#bot-kpis").innerHTML = `
     <div class="metric-cell">
-      <div class="metric-top"><span class="metric-label">爬虫总抓取</span><span class="pill">近 ${data.days} 天</span></div>
-      <div class="metric-val-row"><span class="metric-value num">${fmtNum(ai + sg + sc)}</span><span class="metric-unit">次</span></div>
-      <div class="metric-foot">${esc(data.domain === "all" ? "全部站点汇总" : data.domain)}</div>
+      <div class="metric-top"><span class="metric-label">${esc(t("bot.kpiTotal"))}</span><span class="pill">${esc(t("bot.kpiLastDays", { days: data.days }))}</span></div>
+      <div class="metric-val-row"><span class="metric-value num">${fmtNum(ai + sg + sc)}</span><span class="metric-unit">${esc(t("ov.kpiHitsUnit"))}</span></div>
+      <div class="metric-foot">${esc(data.domain === "all" ? t("bot.kpiAllDomains") : data.domain)}</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-top"><span class="metric-label">AI 搜索与模型爬虫</span><span class="pill pill-blue">GEO</span></div>
-      <div class="metric-val-row"><span class="metric-value num" style="color:var(--accent)">${fmtNum(ai)}</span><span class="metric-unit">次</span></div>
+      <div class="metric-top"><span class="metric-label">${esc(t("bot.kpiAi"))}</span><span class="pill pill-blue">GEO</span></div>
+      <div class="metric-val-row"><span class="metric-value num" style="color:var(--accent)">${fmtNum(ai)}</span><span class="metric-unit">${esc(t("ov.kpiHitsUnit"))}</span></div>
       <div class="metric-foot">OAI-SearchBot · GPTBot · Perplexity · Claude</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-top"><span class="metric-label">海外 / 国内传统搜索</span></div>
+      <div class="metric-top"><span class="metric-label">${esc(t("bot.kpiSearch"))}</span></div>
       <div class="metric-val-row"><span class="metric-value num">${fmtNum(sg)} / ${fmtNum(sc)}</span></div>
-      <div class="metric-foot">Google · Bing vs 百度 · 字节 · 神马</div>
+      <div class="metric-foot">${esc(t("bot.kpiSearchSub"))}</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-top"><span class="metric-label">异常阻断（4xx / 5xx）</span>${errTot > 0 ? `<span class="pill pill-err">需留意</span>` : `<span class="pill pill-ok">健康</span>`}</div>
-      <div class="metric-val-row"><span class="metric-value num" style="${errTot > 0 ? "color:var(--err)" : ""}">${fmtNum(errTot)}</span><span class="metric-unit">次</span></div>
-      <div class="metric-foot">${errTot > 0 ? "切换下方「异常拦截」排查原因" : "无爬虫拦截或 5xx 报错"}</div>
+      <div class="metric-top"><span class="metric-label">${esc(t("bot.kpiErrors"))}</span>${errTot > 0 ? `<span class="pill pill-err">${esc(t("bot.kpiCheck"))}</span>` : `<span class="pill pill-ok">${esc(t("bot.kpiHealthy"))}</span>`}</div>
+      <div class="metric-val-row"><span class="metric-value num" style="${errTot > 0 ? "color:var(--err)" : ""}">${fmtNum(errTot)}</span><span class="metric-unit">${esc(t("ov.kpiHitsUnit"))}</span></div>
+      <div class="metric-foot">${esc(errTot > 0 ? t("bot.kpiErrHint") : t("bot.kpiOkHint"))}</div>
     </div>
   `;
 
@@ -488,13 +538,13 @@ async function loadBots() {
     c.setOption({
       tooltip: { trigger: "axis", ...CHART_TOOLTIP },
       legend: { bottom: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#64748b", fontSize: 12 } },
-      grid: { top: 14, left: 38, right: 16, bottom: 36 },
+      grid: { top: 14, left: 42, right: 16, bottom: 36 },
       xAxis: { type: "category", data: data.trend.map((x) => x.bucket), axisLine: { lineStyle: { color: "#e2e8f0" } }, axisTick: { show: false }, axisLabel: { color: "#94a3b8", fontSize: 11 } },
       yAxis: { type: "value", splitLine: { lineStyle: { color: "#f1f5f9" } }, axisLabel: { color: "#94a3b8", fontSize: 11 } },
       series: [
-        { name: "AI 爬虫", type: "bar", stack: "bots", barMaxWidth: 26, data: data.trend.map((x) => x.ai), itemStyle: { color: "#0071e3", borderRadius: [0, 0, 0, 0] } },
-        { name: "海外搜索", type: "bar", stack: "bots", barMaxWidth: 26, data: data.trend.map((x) => x.search_global), itemStyle: { color: "#10b981" } },
-        { name: "国内搜索", type: "bar", stack: "bots", barMaxWidth: 26, data: data.trend.map((x) => x.search_cn), itemStyle: { color: "#94a3b8", borderRadius: [4, 4, 0, 0] } },
+        { name: t("cat.ai"), type: "bar", stack: "bots", barMaxWidth: 26, data: data.trend.map((x) => x.ai), itemStyle: { color: "#0071e3", borderRadius: [0, 0, 0, 0] } },
+        { name: t("cat.search_global"), type: "bar", stack: "bots", barMaxWidth: 26, data: data.trend.map((x) => x.search_global), itemStyle: { color: "#10b981" } },
+        { name: t("cat.search_cn"), type: "bar", stack: "bots", barMaxWidth: 26, data: data.trend.map((x) => x.search_cn), itemStyle: { color: "#94a3b8", borderRadius: [4, 4, 0, 0] } },
       ],
     });
   }
@@ -513,17 +563,17 @@ async function loadBots() {
       </tr>`
         )
         .join("")
-    : `<tr><td colspan="6" class="empty-state">暂无爬虫抓取记录</td></tr>`;
+    : `<tr><td colspan="6" class="empty-state">${esc(t("bot.emptyDomains"))}</td></tr>`;
 
   $("#bot-detail-table tbody").innerHTML = (data.by_bot || []).length
     ? data.by_bot
         .map((b) => {
-          const cat = CAT_LABELS[b.bot_category] || { text: b.bot_category, cls: "" };
+          const cat = catInfo(b.bot_category);
           const errs = (b.s4xx || 0) + (b.s5xx || 0);
           return `
         <tr>
           <td style="font-weight:600">${esc(b.bot_name)}</td>
-          <td><span class="pill ${cat.cls}">${cat.text}</span></td>
+          <td><span class="pill ${cat.cls}">${esc(cat.text)}</span></td>
           <td class="col-right num"><strong>${fmtNum(b.hits)}</strong></td>
           <td class="col-right num">${fmtNum(b.s2xx)}</td>
           <td class="col-right num">${fmtNum(b.s3xx)}</td>
@@ -531,23 +581,23 @@ async function loadBots() {
         </tr>`;
         })
         .join("")
-    : `<tr><td colspan="6" class="empty-state">暂无记录</td></tr>`;
+    : `<tr><td colspan="6" class="empty-state">${esc(t("bot.emptyDetail"))}</td></tr>`;
 
   $("#bot-paths-table tbody").innerHTML = (data.top_paths || []).length
     ? data.top_paths
         .map((p) => {
-          const cat = CAT_LABELS[p.bot_category] || { text: p.bot_category, cls: "" };
+          const cat = catInfo(p.bot_category);
           return `
         <tr>
           <td class="mono">${esc(p.domain)}</td>
           <td class="mono" title="${esc(p.path)}">${esc(p.path.slice(0, 46))}</td>
-          <td><span class="pill ${cat.cls}">${cat.text}</span></td>
+          <td><span class="pill ${cat.cls}">${esc(cat.text)}</span></td>
           <td class="col-right num">${fmtNum(p.hits)}</td>
           <td class="col-right num">${p.error_hits > 0 ? `<span class="ck-err">${p.error_hits}</span>` : "0"}</td>
         </tr>`;
         })
         .join("")
-    : `<tr><td colspan="5" class="empty-state">暂无路径数据</td></tr>`;
+    : `<tr><td colspan="5" class="empty-state">${esc(t("bot.emptyPaths"))}</td></tr>`;
 
   $("#bot-errors-table tbody").innerHTML = (data.recent_errors || []).length
     ? data.recent_errors
@@ -562,33 +612,37 @@ async function loadBots() {
       </tr>`
         )
         .join("")
-    : `<tr><td colspan="5" class="empty-state">近 ${data.days} 天无 4xx/5xx 拦截样本</td></tr>`;
+    : `<tr><td colspan="5" class="empty-state">${esc(t("bot.emptyErrors", { days: data.days }))}</td></tr>`;
 }
 
-// ---------- 4. 全球流量归因 ----------
+// ---------- 4. Global Traffic ----------
 async function loadTraffic() {
   const data = await api(`/api/traffic?days=${state.days}&domain=${encodeURIComponent(state.domain)}`);
   state.traffic = data;
+  renderTraffic(data);
+}
+
+function renderTraffic(data) {
   const s = data.summary;
 
   $("#traffic-kpis").innerHTML = `
     <div class="metric-cell">
-      <div class="metric-top"><span class="metric-label">总浏览量 (PV)</span><span class="pill">近 ${data.days} 天</span></div>
+      <div class="metric-top"><span class="metric-label">${esc(t("tr.kpiPv"))}</span><span class="pill">${esc(t("bot.kpiLastDays", { days: data.days }))}</span></div>
       <div class="metric-val-row"><span class="metric-value num">${fmtNum(s.pageviews)}</span></div>
-      <div class="metric-foot num">独立访客 <strong>${fmtNum(s.visitors)}</strong> UV</div>
+      <div class="metric-foot num">${t("tr.kpiUvFoot", { n: fmtNum(s.visitors) })}</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-top"><span class="metric-label">海外访客占比</span><span class="pill pill-blue">Global</span></div>
+      <div class="metric-top"><span class="metric-label">${esc(t("tr.kpiGlobal"))}</span><span class="pill pill-blue">Global</span></div>
       <div class="metric-val-row"><span class="metric-value num">${s.overseas_ratio}%</span></div>
-      <div class="metric-foot num">国内 <strong>${fmtNum(s.cn_visitors)}</strong> · 海外 <strong>${fmtNum(s.overseas_visitors)}</strong></div>
+      <div class="metric-foot num">${t("tr.kpiCnGlobalFoot", { cn: fmtNum(s.cn_visitors), ov: fmtNum(s.overseas_visitors) })}</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-top"><span class="metric-label">搜索引擎自然引流</span></div>
+      <div class="metric-top"><span class="metric-label">${esc(t("tr.kpiSearch"))}</span></div>
       <div class="metric-val-row"><span class="metric-value num">${fmtNum(s.search_referrals)}</span><span class="metric-unit">UV</span></div>
-      <div class="metric-foot">专题着陆 <strong>${fmtNum(s.seo_landing_visitors)}</strong> UV · CTA <strong>${fmtNum(s.seo_cta_clicks)}</strong> (${s.seo_cta_rate || 0}%)</div>
+      <div class="metric-foot">${t("tr.kpiSearchFoot", { land: fmtNum(s.seo_landing_visitors), cta: fmtNum(s.seo_cta_clicks), rate: s.seo_cta_rate || 0 })}</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-top"><span class="metric-label">AI 搜索引流访客</span><span class="pill pill-ok">GEO</span></div>
+      <div class="metric-top"><span class="metric-label">${esc(t("tr.kpiAi"))}</span><span class="pill pill-ok">GEO</span></div>
       <div class="metric-val-row"><span class="metric-value num" style="color:var(--accent)">${fmtNum(s.ai_referrals)}</span><span class="metric-unit">UV</span></div>
       <div class="metric-foot">ChatGPT · Perplexity · Claude · Kimi</div>
     </div>
@@ -599,12 +653,12 @@ async function loadTraffic() {
     ct.setOption({
       tooltip: { trigger: "axis", ...CHART_TOOLTIP },
       legend: { bottom: 0, textStyle: { color: "#64748b", fontSize: 12 } },
-      grid: { top: 14, left: 38, right: 16, bottom: 34 },
+      grid: { top: 14, left: 42, right: 16, bottom: 34 },
       xAxis: { type: "category", boundaryGap: false, data: data.trend.map((x) => x.bucket), axisLine: { lineStyle: { color: "#e2e8f0" } }, axisTick: { show: false }, axisLabel: { color: "#94a3b8", fontSize: 11 } },
       yAxis: { type: "value", splitLine: { lineStyle: { color: "#f1f5f9" } }, axisLabel: { color: "#94a3b8", fontSize: 11 } },
       series: [
         {
-          name: "浏览量 (PV)",
+          name: t("tr.legPv"),
           type: "line",
           smooth: 0.35,
           showSymbol: false,
@@ -619,7 +673,7 @@ async function loadTraffic() {
           data: data.trend.map((x) => x.pageviews),
         },
         {
-          name: "独立访客 (UV)",
+          name: t("tr.legUv"),
           type: "line",
           smooth: 0.35,
           showSymbol: false,
@@ -646,10 +700,11 @@ async function loadTraffic() {
   const maxCh = Math.max(1, ...(data.channels || []).map((c) => c.visitors));
   $("#channel-bars").innerHTML = (data.channels || [])
     .map((c) => {
-      const fillCls = c.label.includes("AI") ? "is-ai" : c.label.includes("搜索") ? "is-search" : "";
+      const disp = translateChannelLabel(c.label);
+      const fillCls = c.label.includes("AI") ? "is-ai" : c.label.includes("搜索") || disp.includes("Search") ? "is-search" : "";
       return `
       <div class="ch-row">
-        <span class="ch-label">${esc(c.label)}</span>
+        <span class="ch-label">${esc(disp)}</span>
         <div class="ch-track"><div class="ch-fill ${fillCls}" style="width:${Math.round((c.visitors / maxCh) * 100)}%"></div></div>
         <span class="num col-right">${fmtNum(c.visitors)} UV</span>
       </div>`;
@@ -659,11 +714,11 @@ async function loadTraffic() {
   $("#traffic-sources-table tbody").innerHTML = (data.top_sources || []).length
     ? data.top_sources
         .map((r) => {
-          const cat = CAT_LABELS[r.channel] || { text: r.channel, cls: "" };
-          return `<tr><td style="font-weight:500">${esc(r.source)}</td><td><span class="pill ${cat.cls}">${cat.text}</span></td><td class="col-right num">${fmtNum(r.visitors)}</td><td class="col-right num">${fmtNum(r.pageviews)}</td></tr>`;
+          const cat = catInfo(r.channel);
+          return `<tr><td style="font-weight:500">${esc(r.source)}</td><td><span class="pill ${cat.cls}">${esc(cat.text)}</span></td><td class="col-right num">${fmtNum(r.visitors)}</td><td class="col-right num">${fmtNum(r.pageviews)}</td></tr>`;
         })
         .join("")
-    : `<tr><td colspan="4" class="empty-state">暂无外部引流来源记录</td></tr>`;
+    : `<tr><td colspan="4" class="empty-state">${esc(t("tr.emptySources"))}</td></tr>`;
 
   $("#traffic-sites-table tbody").innerHTML = (data.by_site || [])
     .map(
@@ -691,7 +746,7 @@ async function loadTraffic() {
       </tr>`
         )
         .join("")
-    : `<tr><td colspan="4" class="empty-state">暂无落地页数据</td></tr>`;
+    : `<tr><td colspan="4" class="empty-state">${esc(t("tr.emptyPages"))}</td></tr>`;
 
   $("#traffic-seo-table tbody").innerHTML = (data.seo_landings || []).length
     ? data.seo_landings
@@ -707,37 +762,41 @@ async function loadTraffic() {
       </tr>`;
         })
         .join("")
-    : `<tr><td colspan="5" class="empty-state">新上线的 57 个 SEO/GEO 专题页已挂载 CTA 转化埋点，等待搜索访客进入后实时统计。</td></tr>`;
+    : `<tr><td colspan="5" class="empty-state">${esc(t("tr.emptySeo"))}</td></tr>`;
 }
 
-// ---------- 5. 推送与可见度 ----------
+// ---------- 5. Push & Visibility ----------
 async function loadGrowth() {
   const data = await api("/api/growth/overview");
   state.growth = data;
+  renderGrowth(data);
+}
+
+function renderGrowth(data) {
   const readyCnt = (data.sites || []).filter((s) => s.indexnow_ready).length;
   const bdCnt = (data.sites || []).filter((s) => s.has_baidu_token).length;
   const vs = data.visibility_summary;
 
   $("#growth-kpis").innerHTML = `
     <div class="metric-cell">
-      <div class="metric-top"><span class="metric-label">IndexNow 全球就绪</span><span class="pill ${readyCnt === data.sites.length ? "pill-ok" : "pill-warn"}">${readyCnt}/${data.sites.length}</span></div>
+      <div class="metric-top"><span class="metric-label">${esc(t("gr.kpiIn"))}</span><span class="pill ${readyCnt === data.sites.length ? "pill-ok" : "pill-warn"}">${readyCnt}/${data.sites.length}</span></div>
       <div class="metric-val-row"><span class="metric-value num">${readyCnt} / ${data.sites.length}</span></div>
-      <div class="metric-foot mono">${esc(data.shared_indexnow_key ? data.shared_indexnow_key.slice(0, 14) + "…" : "未配置")}</div>
+      <div class="metric-foot mono">${esc(data.shared_indexnow_key ? data.shared_indexnow_key.slice(0, 14) + "…" : t("gr.kpiNotSet"))}</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-top"><span class="metric-label">百度主动推送</span></div>
+      <div class="metric-top"><span class="metric-label">${esc(t("gr.kpiBaidu"))}</span></div>
       <div class="metric-val-row"><span class="metric-value num">${bdCnt} / ${data.sites.length}</span></div>
-      <div class="metric-foot">点击站点行填入百度站长 Token</div>
+      <div class="metric-foot">${esc(t("gr.kpiBaiduSub"))}</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-top"><span class="metric-label">Bing 核心词命中率</span><span class="pill">拉新 ${vs.non_brand_bing_hit_rate ?? 0}%</span></div>
+      <div class="metric-top"><span class="metric-label">${esc(t("gr.kpiBing"))}</span><span class="pill">${esc(t("gr.kpiNonBrand", { pct: vs.non_brand_bing_hit_rate ?? 0 }))}</span></div>
       <div class="metric-val-row"><span class="metric-value num">${vs.bing_hit_rate}%</span></div>
-      <div class="metric-foot num">总词 <strong>${vs.total_queries}</strong> · 非品牌痛点词 <strong>${vs.non_brand_queries ?? 0}</strong></div>
+      <div class="metric-foot num">${t("gr.kpiQueriesFoot", { tot: vs.total_queries, nb: vs.non_brand_queries ?? 0 })}</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-top"><span class="metric-label">GEO AI 引用率</span><span class="pill ${vs.ai_enabled ? "pill-blue" : ""}">${vs.ai_enabled ? "已接入" : "未接 Key"}</span></div>
+      <div class="metric-top"><span class="metric-label">${esc(t("gr.kpiAi"))}</span><span class="pill ${vs.ai_enabled ? "pill-blue" : ""}">${esc(vs.ai_enabled ? t("gr.kpiAiOn") : t("gr.kpiAiOff"))}</span></div>
       <div class="metric-val-row"><span class="metric-value num" style="color:var(--accent)">${vs.ai_enabled ? vs.ai_hit_rate + "%" : "—"}</span></div>
-      <div class="metric-foot">${vs.ai_enabled ? "已连接联网 AI 拨测模型" : "底部配置联网模型即可启用"}</div>
+      <div class="metric-foot">${esc(vs.ai_enabled ? t("gr.kpiAiOnSub") : t("gr.kpiAiOffSub"))}</div>
     </div>
   `;
 
@@ -756,12 +815,12 @@ async function loadGrowth() {
           <div class="site-meta"><div class="site-name-row">${esc(s.name)}</div><div class="site-domain-row mono">${esc(s.domain)}</div></div>
         </div>
       </td>
-      <td>${s.indexnow_ready ? `<span class="pill pill-ok">验证通过</span>` : `<span class="pill pill-err">未就绪</span>`}</td>
-      <td>${s.has_baidu_token ? `<span class="pill pill-ok">已配置</span>` : `<span class="pill">未填</span>`}</td>
+      <td>${s.indexnow_ready ? `<span class="pill pill-ok">${esc(t("gr.verified"))}</span>` : `<span class="pill pill-err">${esc(t("gr.notReady"))}</span>`}</td>
+      <td>${s.has_baidu_token ? `<span class="pill pill-ok">${esc(t("gr.configured"))}</span>` : `<span class="pill">${esc(t("gr.unset"))}</span>`}</td>
       <td class="col-right">
-        <button class="btn btn-secondary btn-xs" data-push-in="${esc(s.domain)}">推 IndexNow</button>
-        <button class="btn btn-secondary btn-xs" data-cfg-bd="${esc(s.domain)}">百度 Token</button>
-        ${s.has_baidu_token ? `<button class="btn btn-secondary btn-xs" data-push-bd="${esc(s.domain)}">推百度</button>` : ""}
+        <button class="btn btn-secondary btn-xs" data-push-in="${esc(s.domain)}">${esc(t("gr.btnPushIn"))}</button>
+        <button class="btn btn-secondary btn-xs" data-cfg-bd="${esc(s.domain)}">${esc(t("gr.btnBaiduTk"))}</button>
+        ${s.has_baidu_token ? `<button class="btn btn-secondary btn-xs" data-push-bd="${esc(s.domain)}">${esc(t("gr.btnPushBd"))}</button>` : ""}
       </td>
     </tr>`
     )
@@ -776,27 +835,27 @@ async function loadGrowth() {
         <td class="mono">${esc(l.domain)}</td>
         <td><span class="pill ${l.provider === "indexnow" ? "pill-blue" : "pill-warn"}">${esc(l.provider)}</span></td>
         <td class="col-right num">${l.urls_count}</td>
-        <td><span class="pill ${l.success ? "pill-ok" : "pill-err"}" title="${esc(l.message)}">${l.success ? "已受理" : "失败"} · ${esc((l.message || "").slice(0, 26))}</span></td>
+        <td><span class="pill ${l.success ? "pill-ok" : "pill-err"}" title="${esc(l.message)}">${esc(l.success ? t("gr.accepted") : t("gr.failed"))} · ${esc((l.message || "").slice(0, 26))}</span></td>
       </tr>`
         )
         .join("")
-    : `<tr><td colspan="5" class="empty-state">尚未执行推送</td></tr>`;
+    : `<tr><td colspan="5" class="empty-state">${esc(t("gr.emptyLogs"))}</td></tr>`;
 
   $("#growth-queries-table tbody").innerHTML = (data.queries || []).length
     ? data.queries
         .map((q) => {
           const bingCell = !q.bing_checked_at
-            ? `<span class="pill">待测</span>`
+            ? `<span class="pill">${esc(t("gr.pending"))}</span>`
             : q.bing_matched
-            ? `<span class="pill pill-ok">命中${q.bing_rank ? " #" + q.bing_rank : ""}</span>`
-            : `<span class="pill">未命中</span>`;
+            ? `<span class="pill pill-ok">${esc(t("gr.matched"))}${q.bing_rank ? " #" + q.bing_rank : ""}</span>`
+            : `<span class="pill">${esc(t("gr.missed"))}</span>`;
           const aiCell = !q.ai_checked_at
             ? `<span style="color:var(--ink-3)">—</span>`
             : q.ai_matched
-            ? `<span class="pill pill-blue">已引用${q.ai_rank ? " #" + q.ai_rank : ""}</span>`
-            : `<span class="pill pill-warn">未引用</span>`;
+            ? `<span class="pill pill-blue">${esc(t("gr.cited"))}${q.ai_rank ? " #" + q.ai_rank : ""}</span>`
+            : `<span class="pill pill-warn">${esc(t("gr.uncited"))}</span>`;
           const refText = q.ai_url || q.bing_url || q.ai_snippet || q.bing_snippet || "—";
-          const intentBadge = q.intent_type === "brand" ? `<span class="pill">品牌</span>` : `<span class="pill pill-blue">拉新词</span>`;
+          const intentBadge = q.intent_type === "brand" ? `<span class="pill">${esc(t("gr.badgeBrand"))}</span>` : `<span class="pill pill-blue">${esc(t("gr.badgeNonBrand"))}</span>`;
           return `
         <tr>
           <td style="font-weight:500">${esc(q.query)} ${intentBadge} <span class="pill">${esc(q.locale)}</span></td>
@@ -805,58 +864,62 @@ async function loadGrowth() {
           <td>${aiCell}</td>
           <td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)" title="${esc(refText)}">${esc(refText.slice(0, 56))}</td>
           <td class="col-right">
-            <button class="btn btn-secondary btn-xs" data-probe-one="${q.id}">拨测</button>
-            <button class="btn btn-ghost-danger btn-xs" data-del-query="${q.id}">删除</button>
+            <button class="btn btn-secondary btn-xs" data-probe-one="${q.id}">${esc(t("gr.btnProbe"))}</button>
+            <button class="btn btn-ghost-danger btn-xs" data-del-query="${q.id}">${esc(t("gr.btnDelete"))}</button>
           </td>
         </tr>`;
         })
         .join("")
-    : `<tr><td colspan="6" class="empty-state">暂无监控词</td></tr>`;
+    : `<tr><td colspan="6" class="empty-state">${esc(t("gr.emptyQueries"))}</td></tr>`;
 
   $("#ai-base-url").value = data.ai_settings?.base_url || "";
   $("#ai-model").value = data.ai_settings?.model || "";
-  $("#ai-probe-status").textContent = data.ai_settings?.has_api_key ? "已配置 API Key" : "未配置（仅执行免费 Bing 拨测）";
+  $("#ai-probe-status").textContent = data.ai_settings?.has_api_key ? t("gr.aiKeySet") : t("gr.aiKeyUnset");
 }
 
-// ---------- 5.5 官方搜索表现报表 (GSC / Bing) ----------
+// ---------- 5.5 Official Search Performance (GSC / Bing) ----------
 async function loadSearchConsole() {
   const days = Math.max(state.days, 7);
   const data = await api(
     `/api/search-console/report?days=${days}&domain=${encodeURIComponent(state.domain)}&provider=${encodeURIComponent(state.scProvider)}`
   );
   state.sc = data;
+  renderSearchConsole(data);
+}
+
+function renderSearchConsole(data) {
   const s = data.summary || {};
   const cfg = data.config || {};
 
   $("#sc-kpis").innerHTML = `
     <div class="metric-cell">
-      <div class="metric-label">搜索总点击</div>
+      <div class="metric-label">${esc(t("sc.kpiClicks"))}</div>
       <div class="metric-value">${fmtNum(s.total_clicks || 0)}</div>
       <div class="metric-sub">GSC ${fmtNum(s.gsc_clicks || 0)} · Bing ${fmtNum(s.bing_clicks || 0)}</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-label">搜索总曝光</div>
+      <div class="metric-label">${esc(t("sc.kpiImpr"))}</div>
       <div class="metric-value">${fmtNum(s.total_impressions || 0)}</div>
       <div class="metric-sub">GSC ${fmtNum(s.gsc_impressions || 0)} · Bing ${fmtNum(s.bing_impressions || 0)}</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-label">平均点击率 / 排名</div>
+      <div class="metric-label">${esc(t("sc.kpiCtr"))}</div>
       <div class="metric-value">${s.avg_ctr_pct || 0}%</div>
-      <div class="metric-sub">平均排名 ${s.avg_position ? "#" + s.avg_position : "--"}</div>
+      <div class="metric-sub">${esc(t("sc.kpiAvgPos", { pos: s.avg_position ? "#" + s.avg_position : "--" }))}</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-label">Bing 索引 / 优化机会词</div>
+      <div class="metric-label">${esc(t("sc.kpiIndex"))}</div>
       <div class="metric-value">${fmtNum(s.bing_indexed_total || 0)} <span style="font-size:14px;color:var(--muted);font-weight:500">/ ${s.opportunities_count || 0}</span></div>
-      <div class="metric-sub">高曝光低点击待提 CTR 词数</div>
+      <div class="metric-sub">${esc(t("sc.kpiIndexSub"))}</div>
     </div>
   `;
 
   const syncParts = [];
-  if (cfg.bing_last_sync) syncParts.push(`Bing 同步：${cfg.bing_last_sync.slice(0, 16).replace("T", " ")}`);
-  if (cfg.gsc_last_sync) syncParts.push(`GSC 同步：${cfg.gsc_last_sync.slice(0, 16).replace("T", " ")}`);
+  if (cfg.bing_last_sync) syncParts.push(`Bing: ${cfg.bing_last_sync.slice(0, 16).replace("T", " ")}`);
+  if (cfg.gsc_last_sync) syncParts.push(`GSC: ${cfg.gsc_last_sync.slice(0, 16).replace("T", " ")}`);
   $("#sc-sync-meta").textContent = syncParts.length
-    ? `${syncParts.join(" · ")}（每日 07:30 自动同步）`
-    : "尚未同步官方搜索数据：请在下方填入 Bing Webmaster API Key 或配置 GSC 同步";
+    ? t("sc.syncMeta", { parts: syncParts.join(" · ") })
+    : t("sc.syncMetaEmpty");
 
   const chart = getChart("chart-sc-trend");
   const series = data.daily_series || [];
@@ -864,7 +927,7 @@ async function loadSearchConsole() {
     chart.setOption({
       tooltip: { trigger: "axis" },
       legend: { top: 0, left: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: "#64748b", fontSize: 12 } },
-      grid: { left: 48, right: 48, top: 44, bottom: 28 },
+      grid: { left: 52, right: 48, top: 52, bottom: 28 },
       xAxis: {
         type: "category",
         data: series.map((d) => d.date.slice(5)),
@@ -872,14 +935,14 @@ async function loadSearchConsole() {
         axisLabel: { color: "#64748b", fontSize: 11 },
       },
       yAxis: [
-        { type: "value", name: "曝光", nameTextStyle: { color: "#94a3b8", fontSize: 11 }, splitLine: { lineStyle: { color: "#f1f5f9" } }, axisLabel: { color: "#64748b", fontSize: 11 } },
-        { type: "value", name: "点击", nameTextStyle: { color: "#94a3b8", fontSize: 11 }, splitLine: { show: false }, axisLabel: { color: "#64748b", fontSize: 11 } },
+        { type: "value", name: t("sc.axisImpr"), nameGap: 14, nameTextStyle: { color: "#94a3b8", fontSize: 11 }, splitLine: { lineStyle: { color: "#f1f5f9" } }, axisLabel: { color: "#64748b", fontSize: 11 } },
+        { type: "value", name: t("sc.axisClicks"), nameGap: 14, nameTextStyle: { color: "#94a3b8", fontSize: 11 }, splitLine: { show: false }, axisLabel: { color: "#64748b", fontSize: 11 } },
       ],
       series: [
-        { name: "GSC 曝光", type: "bar", stack: "imp", yAxisIndex: 0, data: series.map((d) => d.gsc_impressions), itemStyle: { color: "rgba(37, 99, 235, 0.22)", borderRadius: [2, 2, 0, 0] } },
-        { name: "Bing 曝光", type: "bar", stack: "imp", yAxisIndex: 0, data: series.map((d) => d.bing_impressions), itemStyle: { color: "rgba(5, 150, 105, 0.22)", borderRadius: [2, 2, 0, 0] } },
-        { name: "GSC 点击", type: "line", smooth: true, yAxisIndex: 1, data: series.map((d) => d.gsc_clicks), itemStyle: { color: "#2563eb" }, lineStyle: { width: 2.2 } },
-        { name: "Bing 点击", type: "line", smooth: true, yAxisIndex: 1, data: series.map((d) => d.bing_clicks), itemStyle: { color: "#059669" }, lineStyle: { width: 2.2 } },
+        { name: t("sc.serGscImpr"), type: "bar", stack: "imp", yAxisIndex: 0, data: series.map((d) => d.gsc_impressions), itemStyle: { color: "rgba(37, 99, 235, 0.22)", borderRadius: [2, 2, 0, 0] } },
+        { name: t("sc.serBingImpr"), type: "bar", stack: "imp", yAxisIndex: 0, data: series.map((d) => d.bing_impressions), itemStyle: { color: "rgba(5, 150, 105, 0.22)", borderRadius: [2, 2, 0, 0] } },
+        { name: t("sc.serGscClicks"), type: "line", smooth: true, yAxisIndex: 1, data: series.map((d) => d.gsc_clicks), itemStyle: { color: "#2563eb" }, lineStyle: { width: 2.2 } },
+        { name: t("sc.serBingClicks"), type: "line", smooth: true, yAxisIndex: 1, data: series.map((d) => d.bing_clicks), itemStyle: { color: "#059669" }, lineStyle: { width: 2.2 } },
       ],
     }, true);
   }
@@ -902,7 +965,7 @@ async function loadSearchConsole() {
         </tr>`
         )
         .join("")
-    : `<tr><td colspan="7" class="empty-state">暂无搜索词数据（配置 Bing API Key 或 GSC 同步后自动呈现）</td></tr>`;
+    : `<tr><td colspan="7" class="empty-state">${esc(t("sc.emptyQueries"))}</td></tr>`;
 
   const oppRows = data.opportunities || [];
   $("#sc-opps-table tbody").innerHTML = oppRows.length
@@ -919,7 +982,7 @@ async function loadSearchConsole() {
         </tr>`
         )
         .join("")
-    : `<tr><td colspan="7" class="empty-state">暂无高曝光低点击机会词（需曝光 &ge; 10 且 CTR &lt; 3.5%）</td></tr>`;
+    : `<tr><td colspan="7" class="empty-state">${esc(t("sc.emptyOpps"))}</td></tr>`;
 
   const pRows = data.top_pages || [];
   $("#sc-pages-table tbody").innerHTML = pRows.length
@@ -935,7 +998,7 @@ async function loadSearchConsole() {
         </tr>`
         )
         .join("")
-    : `<tr><td colspan="6" class="empty-state">暂无着陆页搜索数据</td></tr>`;
+    : `<tr><td colspan="6" class="empty-state">${esc(t("sc.emptyPages"))}</td></tr>`;
 
   const idxRows = [];
   (data.index_snapshots || []).forEach((sn) => {
@@ -964,31 +1027,41 @@ async function loadSearchConsole() {
   });
   $("#sc-index-table tbody").innerHTML = idxRows.length
     ? idxRows.join("")
-    : `<tr><td colspan="6" class="empty-state">暂无索引与 Sitemap 快照数据</td></tr>`;
+    : `<tr><td colspan="6" class="empty-state">${esc(t("sc.emptyIndex"))}</td></tr>`;
 
+  const bingSyncDot = cfg.bing_last_sync
+    ? t("sc.lastSyncDot", { time: cfg.bing_last_sync.slice(0, 16).replace("T", " ") })
+    : "";
   $("#sc-bing-status").textContent = cfg.has_bing_key
     ? cfg.bing_last_error
-      ? `已配置 Key（部分报错：${cfg.bing_last_error}）`
-      : `已配置 Key${cfg.bing_last_sync ? " · 最近同步 " + cfg.bing_last_sync.slice(0, 16).replace("T", " ") : ""}`
-    : "在 Bing Webmaster → 右上角齿轮 → API 访问 → 生成 API Key";
+      ? t("sc.bingErr", { err: cfg.bing_last_error })
+      : t("sc.bingOk", { sync: bingSyncDot })
+    : t("sc.bingSub");
 
   $("#sc-gsc-site").value = cfg.gsc_site_url || "";
   $("#sc-gsc-proxy").value = cfg.gsc_proxy_url || "";
+  const gscSyncDot = cfg.gsc_last_sync
+    ? t("sc.lastSyncDot", { time: cfg.gsc_last_sync.slice(0, 16).replace("T", " ") })
+    : "";
   $("#sc-gsc-status").textContent = cfg.has_gsc_json
     ? cfg.gsc_last_error
-      ? `已配置 (${cfg.gsc_client_email}) · 提示：${cfg.gsc_last_error}`
-      : `已配置 (${cfg.gsc_client_email})${cfg.gsc_last_sync ? " · 最近同步 " + cfg.gsc_last_sync.slice(0, 16).replace("T", " ") : ""}`
+      ? t("sc.gscErr", { email: cfg.gsc_client_email, err: cfg.gsc_last_error })
+      : t("sc.gscOk", { email: cfg.gsc_client_email, sync: gscSyncDot })
     : cfg.gsc_last_sync
-      ? `已通过桥接同步 · 最近同步 ${cfg.gsc_last_sync.slice(0, 16).replace("T", " ")}`
-      : "国内服务器无法直连 Google API：可填海外代理，或点击左下角复制本机/GitHub Actions 一键同步命令";
+      ? t("sc.gscBridgeOk", { time: cfg.gsc_last_sync.slice(0, 16).replace("T", " ") })
+      : t("sc.gscBridgeHint");
 }
 
-// ---------- 6. 站点与标杆管理 ----------
+// ---------- 6. Sites & Benchmarks ----------
 async function loadSites() {
   const data = await api("/api/sites");
   state.sites = data.sites;
   syncDomainSelector(data.sites);
-  $("#manage-sites-table tbody").innerHTML = data.sites
+  renderSites(data.sites);
+}
+
+function renderSites(sites) {
+  $("#manage-sites-table tbody").innerHTML = sites
     .map(
       (s) => `
     <tr>
@@ -1001,27 +1074,30 @@ async function loadSites() {
           </div>
         </div>
       </td>
-      <td>${s.site_type === "benchmark" ? `<span class="pill pill-blue">外部标杆</span>` : `<span class="pill">自有站群</span>`}</td>
-      <td>${s.region_focus === "cn" ? "国内" : s.region_focus === "overseas" ? "海外" : "全球"}</td>
+      <td>${s.site_type === "benchmark" ? `<span class="pill pill-blue">${esc(t("st.roleBench"))}</span>` : `<span class="pill">${esc(t("st.roleOwned"))}</span>`}</td>
+      <td>${esc(s.region_focus === "cn" ? t("st.regCn") : s.region_focus === "overseas" ? t("st.regOverseas") : t("st.regGlobal"))}</td>
       <td class="mono" style="color:var(--ink-2)">${esc(s.umami_domain || "—")}</td>
       <td style="color:var(--ink-2)">${esc(s.notes || "")}</td>
       <td class="col-right">
-        <button class="btn btn-secondary btn-xs" data-recheck-site="${s.id}">体检</button>
-        <button class="btn btn-ghost-danger btn-xs" data-del-site="${s.id}">移除</button>
+        <button class="btn btn-secondary btn-xs" data-recheck-site="${s.id}">${esc(t("st.btnAudit"))}</button>
+        <button class="btn btn-ghost-danger btn-xs" data-del-site="${s.id}">${esc(t("st.btnRemove"))}</button>
       </td>
     </tr>`
     )
     .join("");
 }
 
-// ---------- 单站诊断抽屉工作台（3 Tab：诊断 / 历史趋势 / 实时资产） ----------
+// ---------- Site Diagnostics & Live Asset Drawer ----------
 function openSiteDrawer(siteId, initialTab = "diag") {
   const site = (state.overview?.sites || state.sites).find((s) => s.id === Number(siteId));
   if (!site) return;
   state.drawerSiteId = site.id;
   state.drawerTab = initialTab;
   $("#drawer-title").textContent = site.name;
-  $("#drawer-sub").textContent = `${site.domain} · 最近体检 ${site.checked_at ? site.checked_at.slice(0, 19).replace("T", " ") : "尚未体检"}`;
+  $("#drawer-sub").textContent = t("dr.subMeta", {
+    domain: site.domain,
+    time: site.checked_at ? site.checked_at.slice(0, 19).replace("T", " ") : t("dr.neverAudited"),
+  });
   $("#drawer-visit").href = `https://${site.domain}`;
   $$(".dtab").forEach((b) => b.classList.toggle("active", b.dataset.dtab === initialTab));
   $("#drawer-backdrop").hidden = false;
@@ -1050,31 +1126,31 @@ async function renderDrawerContent(site) {
           </svg>
           <div class="ring-center">
             <span class="ring-num num">${score}</span>
-            <span class="ring-lbl">综合分</span>
+            <span class="ring-lbl">${esc(t("dr.overall"))}</span>
           </div>
         </div>
         <div class="dim-bars">
           <div class="dim-row">
-            <div class="dim-head"><span>搜索引擎优化（SEO）</span><strong class="num">${seo} / 50</strong></div>
+            <div class="dim-head"><span>${esc(t("dr.seoDim"))}</span><strong class="num">${seo} / 50</strong></div>
             <div class="dim-track"><div class="dim-fill" style="width:${(seo / 50) * 100}%;background:#0f172a"></div></div>
           </div>
           <div class="dim-row">
-            <div class="dim-head"><span>AI 生成式搜索优化（GEO）</span><strong class="num">${geo} / 50</strong></div>
+            <div class="dim-head"><span>${esc(t("dr.geoDim"))}</span><strong class="num">${geo} / 50</strong></div>
             <div class="dim-track"><div class="dim-fill" style="width:${(geo / 50) * 100}%;background:#0071e3"></div></div>
           </div>
-          <div class="metric-foot num">HTTP <strong>${site.http_status ?? "ERR"}</strong> · TTFB <strong>${site.ttfb_ms ?? "-"}ms</strong> · SSL 剩 <strong>${site.ssl_days_left ?? "-"}</strong> 天</div>
+          <div class="metric-foot num">HTTP <strong>${site.http_status ?? "ERR"}</strong> · TTFB <strong>${site.ttfb_ms ?? "-"}ms</strong> · ${esc(t("dr.sslLeft", { days: site.ssl_days_left ?? "-" }))}</div>
         </div>
       </div>
 
       <div class="kv-grid">
-        <div class="kv-box"><div class="kv-k">Title</div><div class="kv-v">${esc(c.title || "缺失")}</div></div>
-        <div class="kv-box"><div class="kv-k">Canonical &amp; Language</div><div class="kv-v mono">${esc(c.canonical || "缺失")} (${esc(c.html_lang || "-")})</div></div>
-        <div class="kv-box"><div class="kv-k">内容与页面矩阵</div><div class="kv-v num">${fmtNum(site.text_length)} 字 · ${fmtNum(site.sitemap_urls)} URLs · hreflang: ${esc((c.hreflangs || []).join(", ") || "无")}</div></div>
-        <div class="kv-box"><div class="kv-k">结构化数据 &amp; GEO 能力</div><div class="kv-v">${esc((c.json_ld_types || []).join(", ") || "无")} · MD 协商: ${site.supports_markdown ? "支持" : "关闭"}</div></div>
+        <div class="kv-box"><div class="kv-k">Title</div><div class="kv-v">${esc(c.title || t("au.missing"))}</div></div>
+        <div class="kv-box"><div class="kv-k">Canonical &amp; Language</div><div class="kv-v mono">${esc(c.canonical || t("au.missing"))} (${esc(c.html_lang || "-")})</div></div>
+        <div class="kv-box"><div class="kv-k">${esc(t("dr.kvContent"))}</div><div class="kv-v num">${esc(t("au.chars", { n: fmtNum(site.text_length) }))} · ${fmtNum(site.sitemap_urls)} URLs · hreflang: ${esc((c.hreflangs || []).join(", ") || t("dr.none"))}</div></div>
+        <div class="kv-box"><div class="kv-k">${esc(t("dr.kvStruct"))}</div><div class="kv-v">${esc((c.json_ld_types || []).join(", ") || t("dr.none"))} · ${esc(t("dr.mdNeg"))}: ${esc(site.supports_markdown ? t("dr.supported") : t("dr.disabled"))}</div></div>
       </div>
 
       <div>
-        <h4 style="margin:0 0 10px;font-size:13.5px">诊断建议（${issues.length}）</h4>
+        <h4 style="margin:0 0 10px;font-size:13.5px">${esc(t("dr.suggestions", { n: issues.length }))}</h4>
         <div class="issue-list" style="max-height:none">
           ${
             issues.length
@@ -1090,7 +1166,7 @@ async function renderDrawerContent(site) {
             </div>`
                   )
                   .join("")
-              : `<div class="healthy-card" style="min-height:auto"><h4 class="healthy-title">当前站点各项指标均达标</h4><p class="healthy-desc">未检出 P0 / P1 / P2 优化项。</p></div>`
+              : `<div class="healthy-card" style="min-height:auto"><h4 class="healthy-title">${esc(t("dr.allPassTitle"))}</h4><p class="healthy-desc">${esc(t("dr.allPassDesc"))}</p></div>`
           }
         </div>
       </div>
@@ -1098,14 +1174,14 @@ async function renderDrawerContent(site) {
   } else if (state.drawerTab === "history") {
     body.innerHTML = `
       <div>
-        <h4 style="margin:0 0 4px;font-size:14px">历史体检评分演进</h4>
-        <p class="panel-sub" style="margin-bottom:14px">追踪该站点最近 30 次自动与手动巡检的综合分、SEO 与 GEO 变化</p>
+        <h4 style="margin:0 0 4px;font-size:14px">${esc(t("dr.histTitle"))}</h4>
+        <p class="panel-sub" style="margin-bottom:14px">${esc(t("dr.histSub"))}</p>
         <div id="chart-drawer-history" class="chart-box-sm"></div>
       </div>
       <div class="table-wrap">
         <table class="data-table" id="drawer-history-table">
-          <thead><tr><th>时间</th><th class="col-right">总分</th><th class="col-right">SEO</th><th class="col-right">GEO</th><th class="col-right">TTFB</th><th class="col-right">Sitemap</th></tr></thead>
-          <tbody><tr><td colspan="6" class="empty-state">加载历史记录中…</td></tr></tbody>
+          <thead><tr><th>${esc(t("dr.thTime"))}</th><th class="col-right">${esc(t("dr.thTotal"))}</th><th class="col-right">SEO</th><th class="col-right">GEO</th><th class="col-right">TTFB</th><th class="col-right">Sitemap</th></tr></thead>
+          <tbody><tr><td colspan="6" class="empty-state">${esc(t("dr.loadingHist"))}</td></tr></tbody>
         </table>
       </div>
     `;
@@ -1120,7 +1196,7 @@ async function renderDrawerContent(site) {
         xAxis: { type: "category", data: hist.map((x) => x.checked_at.slice(5, 16).replace("T", " ")), axisLine: { lineStyle: { color: "#e2e8f0" } }, axisLabel: { color: "#94a3b8", fontSize: 10.5 } },
         yAxis: { type: "value", min: 0, max: 100, splitLine: { lineStyle: { color: "#f1f5f9" } }, axisLabel: { color: "#94a3b8", fontSize: 11 } },
         series: [
-          { name: "综合分", type: "line", smooth: 0.3, data: hist.map((x) => x.overall_score), lineStyle: { width: 2.2, color: "#0f172a" }, itemStyle: { color: "#0f172a" } },
+          { name: t("dr.overall"), type: "line", smooth: 0.3, data: hist.map((x) => x.overall_score), lineStyle: { width: 2.2, color: "#0f172a" }, itemStyle: { color: "#0f172a" } },
           { name: "SEO", type: "line", smooth: 0.3, data: hist.map((x) => x.seo_score), lineStyle: { width: 1.8, color: "#10b981" }, itemStyle: { color: "#10b981" } },
           { name: "GEO", type: "line", smooth: 0.3, data: hist.map((x) => x.geo_score), lineStyle: { width: 1.8, color: "#0071e3" }, itemStyle: { color: "#0071e3" } },
         ],
@@ -1150,10 +1226,10 @@ async function renderDrawerContent(site) {
           <button type="button" class="seg-btn ${state.drawerAsset === "llms" ? "active" : ""}" data-asset="llms">llms.txt</button>
           <button type="button" class="seg-btn ${state.drawerAsset === "llms-full" ? "active" : ""}" data-asset="llms-full">llms-full.txt</button>
         </div>
-        <button type="button" class="btn btn-secondary btn-xs" id="btn-copy-asset">复制内容</button>
+        <button type="button" class="btn btn-secondary btn-xs" id="btn-copy-asset">${esc(t("dr.copyAsset"))}</button>
       </div>
-      <div id="asset-meta" class="caption mono">正在拉取…</div>
-      <pre id="drawer-asset-code" class="asset-code">加载中…</pre>
+      <div id="asset-meta" class="caption mono">${esc(t("dr.fetching"))}</div>
+      <pre id="drawer-asset-code" class="asset-code">${esc(t("dr.loading"))}</pre>
     `;
     await loadDrawerAsset(site.id, state.drawerAsset);
   }
@@ -1164,14 +1240,14 @@ async function loadDrawerAsset(siteId, assetType) {
   const metaEl = $("#asset-meta");
   const codeEl = $("#drawer-asset-code");
   if (!codeEl) return;
-  codeEl.textContent = "正在实时拉取…";
+  codeEl.textContent = t("dr.fetching");
   try {
     const res = await api(`/api/sites/${siteId}/asset?asset_type=${assetType}`);
     state.drawerAssetText = res.content || "";
     if (metaEl) metaEl.textContent = `${res.url} · HTTP ${res.status ?? "ERR"} · ${res.ms}ms`;
-    codeEl.textContent = res.content || res.error || "(空内容)";
+    codeEl.textContent = res.content || res.error || t("dr.emptyAsset");
   } catch (err) {
-    codeEl.textContent = `拉取失败：${err.message}`;
+    codeEl.textContent = t("dr.fetchFail", { msg: err.message });
   }
 }
 
@@ -1179,8 +1255,15 @@ function closeDrawer() {
   $("#drawer-backdrop").hidden = true;
 }
 
-// ---------- 事件绑定 ----------
+// ---------- Event Bindings ----------
 function bindEvents() {
+  $$("[data-lang-btn]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.langBtn;
+      if (target && target !== getLang()) switchLanguage(target);
+    })
+  );
+
   $("#toggle-pw")?.addEventListener("click", (e) => {
     const inp = $("#login-password");
     const isPw = inp.type === "password";
@@ -1194,7 +1277,7 @@ function bindEvents() {
     errEl.hidden = true;
     const btn = $("#login-submit");
     btn.disabled = true;
-    btn.textContent = "验证中…";
+    btn.textContent = t("login.verifying");
     try {
       await api("/api/auth/login", {
         method: "POST",
@@ -1208,7 +1291,7 @@ function bindEvents() {
       errEl.hidden = false;
     } finally {
       btn.disabled = false;
-      btn.textContent = "进入观测台";
+      btn.textContent = t("login.submit");
     }
   });
 
@@ -1230,7 +1313,7 @@ function bindEvents() {
   $("#mobile-close-nav").addEventListener("click", closeMobileNav);
   $("#sidebar-scrim").addEventListener("click", closeMobileNav);
 
-  // 分段控制器：时间范围
+  // Segmented days filter
   $$("#days-segment .seg-btn").forEach((b) =>
     b.addEventListener("click", () => {
       $$("#days-segment .seg-btn").forEach((x) => x.classList.toggle("active", x === b));
@@ -1241,7 +1324,9 @@ function bindEvents() {
 
   $("#global-domain").addEventListener("change", (e) => {
     state.domain = e.target.value;
-    if (state.tab === "bots" || state.tab === "traffic") loadActiveTab();
+    if (state.tab === "bots" || state.tab === "traffic" || state.tab === "search-console") {
+      loadActiveTab();
+    }
   });
 
   $("#global-search").addEventListener("input", (e) => {
@@ -1252,7 +1337,7 @@ function bindEvents() {
     }
   });
 
-  // 快捷键 `/` 聚焦搜索，`Esc` 关闭抽屉
+  // Keyboard shortcuts: `/` focus search, `Esc` close drawer
   document.addEventListener("keydown", (e) => {
     if (e.key === "/" && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
       if (!$("#app-shell").hidden) {
@@ -1270,13 +1355,13 @@ function bindEvents() {
     const b2 = $("#btn-audit-refresh");
     b1.disabled = true;
     if (b2) b2.disabled = true;
-    toast("正在并发巡检全部站点健康与 SEO/GEO 信号…");
+    toast(t("msg.auditingAll"));
     try {
       await api("/api/audits/run", { method: "POST" });
-      toast("全站体检已完成");
+      toast(t("msg.auditDone"));
       await loadOverview();
     } catch (err) {
-      toast(`巡检失败：${err.message}`);
+      toast(t("msg.auditFail", { msg: err.message }));
     } finally {
       b1.disabled = false;
       if (b2) b2.disabled = false;
@@ -1290,16 +1375,15 @@ function bindEvents() {
     btn.disabled = true;
     try {
       const r = await api("/api/bots/sync", { method: "POST" });
-      toast(`日志同步完成，新增 ${r.bot_hits_added || 0} 条爬虫记录`);
+      toast(t("msg.logsSynced", { n: r.bot_hits_added || 0 }));
       await loadBots();
     } catch (err) {
-      toast(`同步失败：${err.message}`);
+      toast(t("msg.syncFail", { msg: err.message }));
     } finally {
       btn.disabled = false;
     }
   });
 
-  // 子分段切换：爬虫路径/异常 & 流量分站/落地页
   $$("[data-botsub]").forEach((b) =>
     b.addEventListener("click", () => {
       $$("[data-botsub]").forEach((x) => x.classList.toggle("active", x === b));
@@ -1318,7 +1402,6 @@ function bindEvents() {
     })
   );
 
-  // 抽屉 Tab 切换
   $$(".dtab").forEach((b) =>
     b.addEventListener("click", () => {
       $$(".dtab").forEach((x) => x.classList.toggle("active", x === b));
@@ -1334,7 +1417,7 @@ function bindEvents() {
     try {
       await api("/api/sites", { method: "POST", body: JSON.stringify(payload) });
       e.target.reset();
-      toast("站点已添加，后台正在执行首次体检");
+      toast(t("msg.siteAdded"));
       await loadSites();
     } catch (err) {
       toast(err.message);
@@ -1344,14 +1427,14 @@ function bindEvents() {
   $("#btn-push-all-indexnow")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;
-    toast("正在向 IndexNow 全球引擎提交全部站群 Sitemap URL…");
+    toast(t("msg.pushingAllIn"));
     try {
       const r = await api("/api/growth/push/indexnow", { method: "POST", body: JSON.stringify({ domain: "all" }) });
       const ok = (r.results || []).filter((x) => x.success).length;
-      toast(`IndexNow 推送完成：${ok}/${r.results.length} 个站点已受理`);
+      toast(t("msg.pushAllDone", { ok, tot: r.results.length }));
       await loadGrowth();
     } catch (err) {
-      toast(`推送失败：${err.message}`);
+      toast(t("msg.pushFail", { msg: err.message }));
     } finally {
       btn.disabled = false;
     }
@@ -1360,13 +1443,13 @@ function bindEvents() {
   $("#btn-run-probe")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;
-    toast("正在执行核心词搜索收录与 GEO 可见度拨测…");
+    toast(t("msg.probingAll"));
     try {
       const r = await api("/api/growth/probe", { method: "POST" });
-      toast(`拨测完成，共检测 ${r.count} 个关键词`);
+      toast(t("msg.probeDone", { n: r.count }));
       await loadGrowth();
     } catch (err) {
-      toast(`拨测失败：${err.message}`);
+      toast(t("msg.probeFail", { msg: err.message }));
     } finally {
       btn.disabled = false;
     }
@@ -1378,7 +1461,7 @@ function bindEvents() {
     try {
       await api("/api/growth/queries", { method: "POST", body: JSON.stringify(payload) });
       e.target.query.value = "";
-      toast("已添加监控关键词");
+      toast(t("msg.queryAdded"));
       await loadGrowth();
     } catch (err) {
       toast(err.message);
@@ -1391,14 +1474,14 @@ function bindEvents() {
     try {
       await api("/api/growth/ai-settings", { method: "POST", body: JSON.stringify(payload) });
       $("#ai-api-key").value = "";
-      toast("AI 拨测端点配置已保存");
+      toast(t("msg.aiSaved"));
       await loadGrowth();
     } catch (err) {
       toast(err.message);
     }
   });
 
-  // 委托点击事件
+  // Delegated click handlers
   document.addEventListener("click", async (e) => {
     const jumpEl = e.target.closest("[data-jump-tab]");
     if (jumpEl) {
@@ -1412,36 +1495,40 @@ function bindEvents() {
     }
     const recheckEl = e.target.closest("[data-recheck-site]");
     if (recheckEl) {
-      toast("正在执行单站体检…");
+      toast(t("msg.auditingOne"));
       await api(`/api/audits/run?site_id=${recheckEl.dataset.recheckSite}`, { method: "POST" });
-      toast("单站体检完成");
+      toast(t("msg.auditOneDone"));
       await loadOverview();
       return;
     }
     const delEl = e.target.closest("[data-del-site]");
     if (delEl) {
-      if (!confirm("确定移除该站点及其历史体检记录？")) return;
+      if (!confirm(t("msg.confirmDelSite"))) return;
       await api(`/api/sites/${delEl.dataset.delSite}`, { method: "DELETE" });
-      toast("站点已移除");
+      toast(t("msg.siteDeleted"));
       await loadSites();
       return;
     }
     const pushInEl = e.target.closest("[data-push-in]");
     if (pushInEl) {
       const dom = pushInEl.dataset.pushIn;
-      toast(`正在向 IndexNow 推送 ${dom}…`);
+      toast(t("msg.pushingIn", { domain: dom }));
       const r = await api("/api/growth/push/indexnow", { method: "POST", body: JSON.stringify({ domain: dom }) });
-      toast(r.results?.[0]?.success ? `${dom} IndexNow 已受理` : `失败：${r.results?.[0]?.message || ""}`);
+      toast(
+        r.results?.[0]?.success
+          ? t("msg.pushInOk", { domain: dom })
+          : t("msg.failPrefix", { msg: r.results?.[0]?.message || "" })
+      );
       await loadGrowth();
       return;
     }
     const cfgBdEl = e.target.closest("[data-cfg-bd]");
     if (cfgBdEl) {
       const dom = cfgBdEl.dataset.cfgBd;
-      const tk = prompt(`请输入 ${dom} 在百度搜索资源平台的「普通收录 -> API 提交」Token：`);
+      const tk = prompt(t("msg.promptBaidu", { domain: dom }));
       if (tk !== null) {
         await api("/api/growth/config", { method: "POST", body: JSON.stringify({ domain: dom, baidu_token: tk.trim() }) });
-        toast("百度 Token 已保存");
+        toast(t("msg.baiduSaved"));
         await loadGrowth();
       }
       return;
@@ -1449,24 +1536,28 @@ function bindEvents() {
     const pushBdEl = e.target.closest("[data-push-bd]");
     if (pushBdEl) {
       const dom = pushBdEl.dataset.pushBd;
-      toast(`正在向百度推送 ${dom}…`);
+      toast(t("msg.pushingBd", { domain: dom }));
       const r = await api("/api/growth/push/baidu", { method: "POST", body: JSON.stringify({ domain: dom }) });
-      toast(r.results?.[0]?.success ? `${dom} 百度推送成功` : `回执：${r.results?.[0]?.message || ""}`);
+      toast(
+        r.results?.[0]?.success
+          ? t("msg.pushBdOk", { domain: dom })
+          : t("msg.receiptPrefix", { msg: r.results?.[0]?.message || "" })
+      );
       await loadGrowth();
       return;
     }
     const probeOneEl = e.target.closest("[data-probe-one]");
     if (probeOneEl) {
-      toast("正在拨测该关键词…");
+      toast(t("msg.probingOne"));
       await api(`/api/growth/probe?query_id=${probeOneEl.dataset.probeOne}`, { method: "POST" });
       await loadGrowth();
-      toast("拨测完成");
+      toast(t("msg.probeOneDone"));
       return;
     }
     const delQueryEl = e.target.closest("[data-del-query]");
     if (delQueryEl) {
       await api(`/api/growth/queries/${delQueryEl.dataset.delQuery}`, { method: "DELETE" });
-      toast("已删除监控词");
+      toast(t("msg.queryDeleted"));
       await loadGrowth();
       return;
     }
@@ -1480,14 +1571,14 @@ function bindEvents() {
       const btn = $("#btn-copy-asset");
       try {
         await navigator.clipboard.writeText(state.drawerAssetText || "");
-        btn.textContent = "已复制 ✓";
+        btn.textContent = t("dr.copied");
         btn.style.color = "var(--ok)";
         setTimeout(() => {
-          btn.textContent = "复制内容";
+          btn.textContent = t("dr.copyAsset");
           btn.style.color = "";
         }, 1500);
       } catch {
-        toast("复制失败，请手动选中复制");
+        toast(t("msg.copyFail"));
       }
     }
     const scProvBtn = e.target.closest("[data-sc-provider]");
@@ -1510,11 +1601,11 @@ function bindEvents() {
     if (e.target.closest("#btn-sync-bing")) {
       const btn = $("#btn-sync-bing");
       btn.disabled = true;
-      toast("正在调用 Bing Webmaster 官方 API 同步全站数据…");
+      toast(t("msg.syncingBing"));
       try {
         const res = await api("/api/search-console/sync?provider=bing", { method: "POST" });
         const b = res.results?.bing || {};
-        toast(b.ok ? `Bing 同步成功：${b.synced_sites} 站 · ${b.total_queries} 词` : b.message || "Bing 同步失败");
+        toast(b.ok ? t("msg.bingSyncOk", { sites: b.synced_sites, queries: b.total_queries }) : b.message || t("msg.bingSyncFail"));
         await loadSearchConsole();
       } catch (err) {
         toast(err.message);
@@ -1526,11 +1617,11 @@ function bindEvents() {
     if (e.target.closest("#btn-sync-gsc")) {
       const btn = $("#btn-sync-gsc");
       btn.disabled = true;
-      toast("正在同步 Google Search Console 官方数据…");
+      toast(t("msg.syncingGsc"));
       try {
         const res = await api("/api/search-console/sync?provider=gsc", { method: "POST" });
         const g = res.results?.gsc || {};
-        toast(g.ok ? `GSC 同步成功：${g.queries} 词 · ${g.pages} 页` : g.message || "GSC 同步失败");
+        toast(g.ok ? t("msg.gscSyncOk", { queries: g.queries, pages: g.pages }) : g.message || t("msg.gscSyncFail"));
         await loadSearchConsole();
       } catch (err) {
         toast(err.message);
@@ -1545,9 +1636,9 @@ function bindEvents() {
       const cmd = `python scripts/sync_gsc_local.py --creds ./gsc-service-account.json --site ${siteVal} --hub ${window.location.origin} --token ${cfg.sc_ingest_token || "<TOKEN>"}`;
       try {
         await navigator.clipboard.writeText(cmd);
-        toast("已复制本机 / GitHub Actions GSC 同步命令 ✓");
+        toast(t("msg.gscCmdCopied"));
       } catch {
-        prompt("请手动复制下方 GSC 同步命令：", cmd);
+        prompt(t("msg.gscCmdPrompt"), cmd);
       }
       return;
     }
@@ -1557,7 +1648,7 @@ function bindEvents() {
     e.preventDefault();
     const key = $("#sc-bing-key").value.trim();
     if (!key && !state.sc?.config?.has_bing_key) {
-      toast("请输入 Bing Webmaster API Key");
+      toast(t("msg.enterBingKey"));
       return;
     }
     try {
@@ -1565,10 +1656,14 @@ function bindEvents() {
         await api("/api/search-console/settings", { method: "POST", body: JSON.stringify({ bing_api_key: key }) });
         $("#sc-bing-key").value = "";
       }
-      toast("Bing API Key 已保存，正在拉取全部已验证站点官方数据…");
+      toast(t("msg.bingSavedSyncing"));
       const res = await api("/api/search-console/sync?provider=bing", { method: "POST" });
       const b = res.results?.bing || {};
-      toast(b.ok ? `Bing 同步完成：${b.synced_sites} 站 · ${b.total_daily} 天趋势 · ${b.total_queries} 词` : b.message || "同步失败");
+      toast(
+        b.ok
+          ? t("msg.bingFullSync", { sites: b.synced_sites, daily: b.total_daily, queries: b.total_queries })
+          : b.message || t("msg.bingSyncFail")
+      );
       await loadSearchConsole();
     } catch (err) {
       toast(err.message);
@@ -1586,7 +1681,7 @@ function bindEvents() {
     try {
       await api("/api/search-console/settings", { method: "POST", body: JSON.stringify(payload) });
       $("#sc-gsc-json").value = "";
-      toast("GSC 配置已保存");
+      toast(t("msg.gscSaved"));
       await loadSearchConsole();
     } catch (err) {
       toast(err.message);
@@ -1605,7 +1700,7 @@ function bindEvents() {
       await api(`/api/audits/run?site_id=${state.drawerSiteId}`, { method: "POST" });
       await loadOverview();
       openSiteDrawer(state.drawerSiteId, state.drawerTab);
-      toast("已刷新最新体检结果");
+      toast(t("msg.drawerRefreshed"));
     } catch (err) {
       toast(err.message);
     } finally {
@@ -1615,11 +1710,12 @@ function bindEvents() {
 }
 
 async function boot() {
+  applyStaticI18n(document);
   bindEvents();
   try {
     const auth = await api("/api/auth/status");
+    state.auth = auth;
     if (auth.app_name) {
-      document.title = `${auth.app_name} · ${auth.app_subtitle || "SEO & GEO Observatory"}`;
       const lb = $("#login-brand-name");
       const sb = $("#sidebar-brand-name");
       if (lb) lb.textContent = auth.app_name;
@@ -1629,6 +1725,7 @@ async function boot() {
       const sm = $("#sidebar-brand-meta");
       if (sm) sm.textContent = auth.app_subtitle;
     }
+    updateBrandTitle();
     if (auth.node_label) {
       const nl = $("#sidebar-node-label");
       if (nl) nl.textContent = auth.node_label;

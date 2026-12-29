@@ -1,62 +1,68 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
-  <title>IndexRadar · SEO &amp; GEO 站群观测台</title>
+  <title>IndexRadar · SEO &amp; GEO Observatory</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Cpath d='M8 16h16M16 7.5a11 11 0 0 1 0 17M16 7.5a11 11 0 0 0 0 17' fill='none' stroke='%23ffffff' stroke-width='1.5'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/styles.css?v=3" />
+  <link rel="stylesheet" href="/static/styles.css?v=4" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js" defer></script>
 </head>
 <body>
-  <!-- 登录页（双栏 Editorial 克制质感） -->
+  <!-- Login View -->
   <main id="login-view" class="login-shell" hidden>
+    <div class="login-lang">
+      <div class="segmented segmented-sm segmented-lang" role="group" data-i18n-aria="top.langAria" aria-label="Interface language">
+        <button type="button" class="seg-btn" data-lang-btn="en">EN</button>
+        <button type="button" class="seg-btn" data-lang-btn="zh">中文</button>
+      </div>
+    </div>
     <div class="login-grid">
       <section class="login-intro">
         <div class="login-logo">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18"/></svg>
           <span id="login-brand-name">IndexRadar</span>
         </div>
-        <h1 class="login-headline">站群搜索与 AI 引流<br/>统一观测控制台</h1>
-        <p class="login-desc">实时掌控服务器全部站点的健康巡检、14 项 SEO/GEO 评分、搜索引擎与 AI 爬虫雷达、Umami 全球流量归因以及 IndexNow / 百度主动推送。</p>
+        <h1 class="login-headline" data-i18n-html="login.headline">Multi-Site Search &amp; AI Traffic<br/>Observability Console</h1>
+        <p class="login-desc" data-i18n="login.desc">Monitor fleet-wide uptime, 14-point SEO &amp; GEO scores, Search &amp; AI bot crawls, Umami global referrals, and IndexNow / Baidu active pushing in one console.</p>
         <ul class="login-points">
           <li>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-            <span>14 项 SEO &amp; GEO 标杆体检与实时资产检视</span>
+            <span data-i18n="login.pt1">14-point SEO &amp; GEO benchmark audits with live asset inspector</span>
           </li>
           <li>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-            <span>Google / Bing / 百度 / GPTBot / OAI-SearchBot 抓取监控</span>
+            <span data-i18n="login.pt2">Real-time Google, Bing, Baidu, GPTBot &amp; OAI-SearchBot crawl radar</span>
           </li>
           <li>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-            <span>IndexNow 全球秒推、百度推送与核心词可见度拨测</span>
+            <span data-i18n="login.pt3">IndexNow &amp; Baidu URL pushing plus LLM citation visibility probing</span>
           </li>
         </ul>
       </section>
 
       <section class="login-card">
-        <h2 class="login-card-title">管理员登录</h2>
-        <p class="login-card-sub">输入服务器部署密码以进入观测台</p>
+        <h2 class="login-card-title" data-i18n="login.cardTitle">Admin Sign In</h2>
+        <p class="login-card-sub" data-i18n="login.cardSub">Enter your deployment admin password to continue</p>
         <form id="login-form" class="login-form" autocomplete="off">
           <div class="field-group">
-            <label class="label" for="login-password">管理密码</label>
+            <label class="label" for="login-password" data-i18n="login.pwLabel">Admin Password</label>
             <div class="pw-wrap">
-              <input id="login-password" type="password" class="field" placeholder="输入管理密码" required autofocus />
-              <button type="button" id="toggle-pw" class="pw-toggle" aria-label="显示或隐藏密码" aria-pressed="false">
+              <input id="login-password" type="password" class="field" data-i18n-placeholder="login.pwPlaceholder" placeholder="Enter admin password" required autofocus />
+              <button type="button" id="toggle-pw" class="pw-toggle" data-i18n-aria="login.pwToggleAria" aria-label="Show or hide password" aria-pressed="false">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
             </div>
             <p id="login-error" class="field-err" role="alert" hidden></p>
           </div>
-          <button id="login-submit" type="submit" class="btn btn-ink btn-full">进入观测台</button>
+          <button id="login-submit" type="submit" class="btn btn-ink btn-full" data-i18n="login.submit">Open Observatory</button>
         </form>
       </section>
     </div>
   </main>
 
-  <!-- 主控制台（高密度精工 Operate UI） -->
+  <!-- Main Console -->
   <div id="app-shell" class="app-shell" hidden>
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-top">
@@ -64,52 +70,52 @@
           <svg class="brand-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18"/></svg>
           <div>
             <div class="brand-name" id="sidebar-brand-name">IndexRadar</div>
-            <div class="brand-meta" id="sidebar-brand-meta">SEO &amp; GEO 观测台</div>
+            <div class="brand-meta" id="sidebar-brand-meta">SEO &amp; GEO Observatory</div>
           </div>
         </a>
-        <button id="mobile-close-nav" class="icon-btn mobile-only" aria-label="关闭导航">
+        <button id="mobile-close-nav" class="icon-btn mobile-only" data-i18n-aria="nav.closeAria" aria-label="Close navigation">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       </div>
 
-      <nav class="nav-groups" aria-label="主导航">
+      <nav class="nav-groups" data-i18n-aria="nav.aria" aria-label="Primary navigation">
         <div class="nav-group">
-          <div class="nav-group-label">监测与体检</div>
+          <div class="nav-group-label" data-i18n="nav.groupMonitor">Monitor &amp; Audit</div>
           <button class="nav-item active" data-tab="overview">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
-            <span>站群总览</span>
+            <span data-i18n="nav.overview">Fleet Overview</span>
           </button>
           <button class="nav-item" data-tab="audits">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-            <span>SEO &amp; GEO 体检</span>
+            <span data-i18n="nav.audits">SEO &amp; GEO Audits</span>
           </button>
         </div>
 
         <div class="nav-group">
-          <div class="nav-group-label">抓取与引流</div>
+          <div class="nav-group-label" data-i18n="nav.groupCrawl">Crawl &amp; Traffic</div>
           <button class="nav-item" data-tab="bots">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><path d="M12 2v4M8 6h8a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-5a4 4 0 0 1 4-4z"/><circle cx="9.5" cy="12.5" r="1"/><circle cx="14.5" cy="12.5" r="1"/></svg>
-            <span>搜索 &amp; AI 爬虫雷达</span>
+            <span data-i18n="nav.bots">Search &amp; AI Bot Radar</span>
           </button>
           <button class="nav-item" data-tab="traffic">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg>
-            <span>全球流量归因</span>
+            <span data-i18n="nav.traffic">Global Traffic</span>
           </button>
           <button class="nav-item" data-tab="search-console">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/><path d="M8 11h6M11 8v6"/></svg>
-            <span>搜索表现 (GSC/Bing)</span>
+            <span data-i18n="nav.searchConsole">Search Console (GSC/Bing)</span>
           </button>
         </div>
 
         <div class="nav-group">
-          <div class="nav-group-label">增长与配置</div>
+          <div class="nav-group-label" data-i18n="nav.groupGrowth">Growth &amp; Fleet</div>
           <button class="nav-item" data-tab="growth">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-            <span>推送与可见度</span>
+            <span data-i18n="nav.growth">Push &amp; Visibility</span>
           </button>
           <button class="nav-item" data-tab="sites">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            <span>站点与标杆管理</span>
+            <span data-i18n="nav.sites">Sites &amp; Benchmarks</span>
           </button>
         </div>
       </nav>
@@ -121,10 +127,10 @@
         </div>
         <div class="sidebar-actions">
           <a id="sidebar-umami-link" class="side-link" href="#" target="_blank" rel="noopener" hidden>
-            <span>Umami 原生统计</span>
+            <span data-i18n="nav.umami">Open Umami</span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
           </a>
-          <button id="btn-logout" class="side-link side-link-btn">退出登录</button>
+          <button id="btn-logout" class="side-link side-link-btn" data-i18n="nav.logout">Sign Out</button>
         </div>
       </div>
     </aside>
@@ -134,43 +140,48 @@
     <div class="workspace">
       <header class="topbar">
         <div class="topbar-left">
-          <button id="mobile-open-nav" class="icon-btn mobile-only" aria-label="打开导航">
+          <button id="mobile-open-nav" class="icon-btn mobile-only" data-i18n-aria="nav.openAria" aria-label="Open navigation">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
           <div class="title-stack">
-            <h2 id="page-title" class="page-title">站群总览</h2>
+            <h2 id="page-title" class="page-title" data-i18n="tab.overview">Fleet Overview</h2>
             <span id="last-sync-meta" class="sync-meta"></span>
           </div>
         </div>
 
         <div class="topbar-right">
-          <div class="search-wrap">
+          <div class="search-wrap" id="search-filter-wrap">
             <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input id="global-search" type="search" class="search-input" placeholder="过滤站点或域名…" />
+            <input id="global-search" type="search" class="search-input" data-i18n-placeholder="top.searchPlaceholder" placeholder="Filter site or domain…" />
             <kbd class="search-kbd">/</kbd>
           </div>
 
-          <div class="segmented" id="days-segment" role="group" aria-label="时间范围">
-            <button type="button" class="seg-btn" data-days="1">24h</button>
-            <button type="button" class="seg-btn active" data-days="7">7 天</button>
-            <button type="button" class="seg-btn" data-days="30">30 天</button>
+          <div class="segmented" id="days-segment" role="group" data-i18n-aria="top.daysAria" aria-label="Time range">
+            <button type="button" class="seg-btn" data-days="1" data-i18n="top.day1">24h</button>
+            <button type="button" class="seg-btn active" data-days="7" data-i18n="top.day7">7d</button>
+            <button type="button" class="seg-btn" data-days="30" data-i18n="top.day30">30d</button>
           </div>
 
-          <div class="select-wrap" id="domain-filter-wrap">
-            <select id="global-domain" class="select-ctl" aria-label="筛选站点">
-              <option value="all">全部站点</option>
+          <div class="select-wrap" id="domain-filter-wrap" hidden>
+            <select id="global-domain" class="select-ctl" data-i18n-aria="top.domainAria" aria-label="Filter domain">
+              <option value="all" data-i18n="top.allSites">All Sites</option>
             </select>
+          </div>
+
+          <div class="segmented segmented-lang" id="lang-segment" role="group" data-i18n-aria="top.langAria" aria-label="Interface language">
+            <button type="button" class="seg-btn" data-lang-btn="en">EN</button>
+            <button type="button" class="seg-btn" data-lang-btn="zh">中文</button>
           </div>
 
           <button id="btn-run-audit" class="btn btn-primary">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-            <span>一键巡检</span>
+            <span data-i18n="top.runAudit">Run Audit</span>
           </button>
         </div>
       </header>
 
       <main class="content" id="main-content">
-        <!-- 1. 站群总览 -->
+        <!-- 1. Fleet Overview -->
         <section id="tab-overview" class="tab-panel active">
           <div class="metrics-strip" id="overview-kpis"></div>
 
@@ -178,13 +189,13 @@
             <div class="panel">
               <div class="panel-head">
                 <div>
-                  <h3>人类浏览量与爬虫抓取趋势</h3>
-                  <p class="panel-sub">Umami 真实访客 PV 与 Nginx 捕获的传统搜索 / AI 爬虫趋势对比</p>
+                  <h3 data-i18n="ov.trendTitle">Human Pageviews vs. Crawler Hits</h3>
+                  <p class="panel-sub" data-i18n="ov.trendSub">Compare real Umami visitor pageviews against Search &amp; AI bot crawl trends from Nginx logs</p>
                 </div>
                 <div class="legend-inline">
-                  <span class="leg"><i style="background:#0f172a"></i>人类 PV</span>
-                  <span class="leg"><i style="background:#0071e3"></i>传统搜索</span>
-                  <span class="leg"><i style="background:#10b981"></i>AI 爬虫</span>
+                  <span class="leg"><i style="background:#0f172a"></i><span data-i18n="ov.legPv">Human PV</span></span>
+                  <span class="leg"><i style="background:#0071e3"></i><span data-i18n="ov.legSearch">Search Bots</span></span>
+                  <span class="leg"><i style="background:#10b981"></i><span data-i18n="ov.legAi">AI Bots</span></span>
                 </div>
               </div>
               <div id="chart-overview-trend" class="chart-box"></div>
@@ -193,8 +204,8 @@
             <div class="panel">
               <div class="panel-head">
                 <div>
-                  <h3>优先整改雷达</h3>
-                  <p class="panel-sub">实时筛出影响收录与 AI 引用的 P0 / P1 短板</p>
+                  <h3 data-i18n="ov.radarTitle">Priority Action Radar</h3>
+                  <p class="panel-sub" data-i18n="ov.radarSub">Surface P0 / P1 blockers affecting indexing and AI citations in real time</p>
                 </div>
                 <span class="badge-count num" id="priority-count"></span>
               </div>
@@ -205,22 +216,22 @@
           <div class="panel panel-flush">
             <div class="panel-head panel-head-pad">
               <div>
-                <h3>全站 SEO &amp; GEO 综合态势</h3>
-                <p class="panel-sub">自有站群计入综合均分；外部标杆用于量化差距。点击任意站点行打开诊断与资产工作台</p>
+                <h3 data-i18n="ov.sitesTitle">Fleet SEO &amp; GEO Health Matrix</h3>
+                <p class="panel-sub" data-i18n="ov.sitesSub">Owned properties count toward fleet averages; external benchmarks quantify gaps. Click any row to open diagnostics</p>
               </div>
             </div>
             <div class="table-wrap">
               <table class="data-table" id="overview-sites-table">
                 <thead>
                   <tr>
-                    <th>站点 / 域名</th>
-                    <th>在线与延迟</th>
-                    <th>综合评分</th>
-                    <th>SEO / GEO</th>
-                    <th>核心基建（robots · sitemap · llms · i18n）</th>
-                    <th class="col-right">访客 UV / PV</th>
-                    <th class="col-right">爬虫抓取</th>
-                    <th class="col-right">操作</th>
+                    <th data-i18n="ov.thSite">Site / Domain</th>
+                    <th data-i18n="ov.thStatus">Status &amp; TTFB</th>
+                    <th data-i18n="ov.thScore">Score</th>
+                    <th data-i18n="ov.thSeoGeo">SEO / GEO</th>
+                    <th data-i18n="ov.thInfra">Core Signals (robots · sitemap · llms · i18n)</th>
+                    <th class="col-right" data-i18n="ov.thTraffic">Visitors UV / PV</th>
+                    <th class="col-right" data-i18n="ov.thBots">Crawler Hits</th>
+                    <th class="col-right" data-i18n="ov.thAction">Action</th>
                   </tr>
                 </thead>
                 <tbody></tbody>
@@ -229,26 +240,26 @@
           </div>
         </section>
 
-        <!-- 2. SEO & GEO 体检矩阵 -->
+        <!-- 2. SEO & GEO Audits -->
         <section id="tab-audits" class="tab-panel">
           <div class="panel panel-flush">
             <div class="panel-head panel-head-pad">
               <div>
-                <h3>14 项 SEO &amp; GEO 评分矩阵</h3>
-                <p class="panel-sub">SEO 50 分（元标签、Canonical、H1、OG、Sitemap、hreflang、TTFB/SSL）+ GEO 50 分（AI 爬虫策略、llms.txt、JSON-LD、正文厚度、Markdown 协商）</p>
+                <h3 data-i18n="au.title">14-Point SEO &amp; GEO Scoring Matrix</h3>
+                <p class="panel-sub" data-i18n="au.sub">SEO 50 pts (Meta, Canonical, H1, OG, Sitemap, hreflang, TTFB/SSL) + GEO 50 pts (AI Bot Policy, llms.txt, JSON-LD, SSR Content, Markdown)</p>
               </div>
-              <button class="btn btn-secondary" id="btn-audit-refresh">重新全站体检</button>
+              <button class="btn btn-secondary" id="btn-audit-refresh" data-i18n="au.refresh">Re-audit All</button>
             </div>
             <div class="table-wrap">
               <table class="data-table" id="audit-matrix-table">
                 <thead>
                   <tr>
-                    <th>站点</th>
-                    <th>总分</th>
+                    <th data-i18n="au.thSite">Site</th>
+                    <th data-i18n="au.thTotal">Score</th>
                     <th class="col-right">SEO</th>
                     <th class="col-right">GEO</th>
-                    <th class="col-right">首屏正文</th>
-                    <th class="col-right">Sitemap</th>
+                    <th class="col-right" data-i18n="au.thText">SSR Text</th>
+                    <th class="col-right" data-i18n="au.thSitemap">Sitemap</th>
                     <th class="col-right">hreflang</th>
                     <th class="col-right">JSON-LD</th>
                     <th class="col-center">robots</th>
@@ -256,7 +267,7 @@
                     <th class="col-center">full</th>
                     <th class="col-center">MD</th>
                     <th class="col-right">SSL</th>
-                    <th class="col-right">详情</th>
+                    <th class="col-right" data-i18n="au.thDetail">Detail</th>
                   </tr>
                 </thead>
                 <tbody></tbody>
@@ -265,7 +276,7 @@
           </div>
         </section>
 
-        <!-- 3. 搜索 & AI 爬虫雷达 -->
+        <!-- 3. Search & AI Bot Radar -->
         <section id="tab-bots" class="tab-panel">
           <div class="metrics-strip" id="bot-kpis"></div>
 
@@ -273,10 +284,10 @@
             <div class="panel">
               <div class="panel-head">
                 <div>
-                  <h3>搜索与 AI 爬虫抓取趋势</h3>
-                  <p class="panel-sub">增量解析服务器 Nginx 日志，按小时自动归类聚合</p>
+                  <h3 data-i18n="bot.trendTitle">Search &amp; AI Crawler Trend</h3>
+                  <p class="panel-sub" data-i18n="bot.trendSub">Incremental Nginx TSV log parser aggregated hourly by bot category</p>
                 </div>
-                <button class="btn btn-secondary" id="btn-sync-logs">立即同步日志</button>
+                <button class="btn btn-secondary" id="btn-sync-logs" data-i18n="bot.syncNow">Sync Logs Now</button>
               </div>
               <div id="chart-bot-trend" class="chart-box"></div>
             </div>
@@ -284,20 +295,20 @@
             <div class="panel panel-flush">
               <div class="panel-head panel-head-pad">
                 <div>
-                  <h3>各站点爬虫抓取分布</h3>
-                  <p class="panel-sub">识别受 Google / Bing / 百度 / AI 引擎青睐的站点</p>
+                  <h3 data-i18n="bot.domainsTitle">Crawls by Domain</h3>
+                  <p class="panel-sub" data-i18n="bot.domainsSub">Identify which properties attract Google, Bing, Baidu, and AI bots</p>
                 </div>
               </div>
               <div class="table-wrap">
                 <table class="data-table" id="bot-domains-table">
                   <thead>
                     <tr>
-                      <th>域名</th>
-                      <th class="col-right">总抓取</th>
-                      <th class="col-right">AI</th>
-                      <th class="col-right">海外</th>
-                      <th class="col-right">国内</th>
-                      <th class="col-right">异常</th>
+                      <th data-i18n="bot.thDomain">Domain</th>
+                      <th class="col-right" data-i18n="bot.thTotal">Total</th>
+                      <th class="col-right" data-i18n="bot.thAi">AI</th>
+                      <th class="col-right" data-i18n="bot.thGlobal">Global</th>
+                      <th class="col-right" data-i18n="bot.thCn">CN</th>
+                      <th class="col-right" data-i18n="bot.thErr">Errors</th>
                     </tr>
                   </thead>
                   <tbody></tbody>
@@ -310,17 +321,17 @@
             <div class="panel panel-flush">
               <div class="panel-head panel-head-pad">
                 <div>
-                  <h3>活跃爬虫明细</h3>
-                  <p class="panel-sub">核查每个搜索引擎与 AI 机器人的状态码健康度</p>
+                  <h3 data-i18n="bot.detailTitle">Active Crawler Breakdown</h3>
+                  <p class="panel-sub" data-i18n="bot.detailSub">Inspect HTTP 2xx / 3xx / 4xx-5xx health per crawler</p>
                 </div>
               </div>
               <div class="table-wrap">
                 <table class="data-table" id="bot-detail-table">
                   <thead>
                     <tr>
-                      <th>爬虫名称</th>
-                      <th>分类</th>
-                      <th class="col-right">总计</th>
+                      <th data-i18n="bot.thBot">Crawler</th>
+                      <th data-i18n="bot.thCat">Category</th>
+                      <th class="col-right" data-i18n="bot.thTotal">Total</th>
                       <th class="col-right">2xx</th>
                       <th class="col-right">3xx</th>
                       <th class="col-right">4xx/5xx</th>
@@ -334,18 +345,24 @@
             <div class="panel panel-flush">
               <div class="panel-head panel-head-pad">
                 <div>
-                  <h3>抓取路径与异常样本</h3>
-                  <p class="panel-sub">优先排查 404 / 429 / 5xx，保障抓取预算不浪费</p>
+                  <h3 data-i18n="bot.pathsTitle">Crawled Paths &amp; Error Samples</h3>
+                  <p class="panel-sub" data-i18n="bot.pathsSub">Triage 404 / 429 / 5xx responses to protect crawl budget</p>
                 </div>
                 <div class="segmented segmented-sm">
-                  <button type="button" class="seg-btn active" data-botsub="paths">热门路径</button>
-                  <button type="button" class="seg-btn" data-botsub="errors">异常拦截</button>
+                  <button type="button" class="seg-btn active" data-botsub="paths" data-i18n="bot.subPaths">Top Paths</button>
+                  <button type="button" class="seg-btn" data-botsub="errors" data-i18n="bot.subErrors">Error Samples</button>
                 </div>
               </div>
               <div class="table-wrap" id="bot-paths-wrap">
                 <table class="data-table" id="bot-paths-table">
                   <thead>
-                    <tr><th>域名</th><th>路径</th><th>分类</th><th class="col-right">抓取</th><th class="col-right">异常</th></tr>
+                    <tr>
+                      <th data-i18n="bot.thDomain">Domain</th>
+                      <th data-i18n="bot.thPath">Path</th>
+                      <th data-i18n="bot.thCat">Category</th>
+                      <th class="col-right" data-i18n="bot.thHits">Hits</th>
+                      <th class="col-right" data-i18n="bot.thErr">Errors</th>
+                    </tr>
                   </thead>
                   <tbody></tbody>
                 </table>
@@ -353,7 +370,13 @@
               <div class="table-wrap" id="bot-errors-wrap" hidden>
                 <table class="data-table" id="bot-errors-table">
                   <thead>
-                    <tr><th>时间</th><th>域名</th><th>爬虫</th><th>状态</th><th>路径</th></tr>
+                    <tr>
+                      <th data-i18n="bot.thTime">Time</th>
+                      <th data-i18n="bot.thDomain">Domain</th>
+                      <th data-i18n="bot.thBot">Crawler</th>
+                      <th data-i18n="bot.thStatus">Status</th>
+                      <th data-i18n="bot.thPath">Path</th>
+                    </tr>
                   </thead>
                   <tbody></tbody>
                 </table>
@@ -362,7 +385,7 @@
           </div>
         </section>
 
-        <!-- 4. 全球流量归因 -->
+        <!-- 4. Global Traffic -->
         <section id="tab-traffic" class="tab-panel">
           <div class="metrics-strip" id="traffic-kpis"></div>
 
@@ -370,8 +393,8 @@
             <div class="panel">
               <div class="panel-head">
                 <div>
-                  <h3>全球访客与浏览量趋势</h3>
-                  <p class="panel-sub">直连本机 Umami 数据库实时只读聚合</p>
+                  <h3 data-i18n="tr.trendTitle">Global Visitors &amp; Pageviews</h3>
+                  <p class="panel-sub" data-i18n="tr.trendSub">Read-only real-time aggregation from your Umami PostgreSQL database</p>
                 </div>
               </div>
               <div id="chart-traffic-trend" class="chart-box"></div>
@@ -379,8 +402,8 @@
             <div class="panel">
               <div class="panel-head">
                 <div>
-                  <h3>国家 / 地区分布 Top 12</h3>
-                  <p class="panel-sub">追踪国内与海外流量占比变化</p>
+                  <h3 data-i18n="tr.countriesTitle">Top 12 Countries / Regions</h3>
+                  <p class="panel-sub" data-i18n="tr.countriesSub">Track domestic vs. global audience distribution</p>
                 </div>
               </div>
               <div id="chart-countries" class="chart-box"></div>
@@ -391,82 +414,19 @@
             <div class="panel">
               <div class="panel-head">
                 <div>
-                  <h3>渠道与搜索 / AI 引流归因</h3>
-                  <p class="panel-sub">自动识别 ChatGPT / Perplexity / Claude / Google / Bing / 百度引流</p>
+                  <h3 data-i18n="tr.channelsTitle">Channel &amp; Search / AI Attribution</h3>
+                  <p class="panel-sub" data-i18n="tr.channelsSub">Automatically detects ChatGPT, Perplexity, Claude, Google, Bing, and Baidu referrals</p>
                 </div>
               </div>
               <div id="channel-bars" class="channel-bars"></div>
               <div class="table-wrap" style="margin-top:16px">
                 <table class="data-table" id="traffic-sources-table">
                   <thead>
-                    <tr><th>来源</th><th>渠道</th><th class="col-right">访客 UV</th><th class="col-right">浏览量 PV</th></tr>
-                  </thead>
-                  <tbody></tbody>
-                </table>
-              </div>
-            </div>
-
-            <div class="panel panel-flush">
-              <div class="panel-head panel-head-pad">
-                <div>
-                  <h3>各站表现 &amp; 热门落地页</h3>
-                  <p class="panel-sub">附带真实访客 Core Web Vitals（LCP / TTFB）</p>
-                </div>
-                <div class="segmented segmented-sm">
-                  <button type="button" class="seg-btn active" data-trsub="sites">分站汇总</button>
-                  <button type="button" class="seg-btn" data-trsub="pages">Top 落地页</button>
-                  <button type="button" class="seg-btn" data-trsub="seo">SEO 专题转化</button>
-                </div>
-              </div>
-              <div class="table-wrap" id="traffic-sites-wrap">
-                <table class="data-table" id="traffic-sites-table">
-                  <thead>
-                    <tr><th>站点</th><th class="col-right">PV</th><th class="col-right">UV</th><th class="col-right">国内 / 海外</th><th class="col-right">LCP / TTFB</th></tr>
-                  </thead>
-                  <tbody></tbody>
-                </table>
-              </div>
-              <div class="table-wrap" id="traffic-pages-wrap" hidden>
-                <table class="data-table" id="traffic-pages-table">
-                  <thead>
-                    <tr><th>域名</th><th>落地页路径</th><th class="col-right">PV</th><th class="col-right">UV</th></tr>
-                  </thead>
-                  <tbody></tbody>
-                </table>
-              </div>
-              <div class="table-wrap" id="traffic-seo-wrap" hidden>
-                <table class="data-table" id="traffic-seo-table">
-                  <thead>
-                    <tr><th>域名</th><th>SEO/GEO 落地页</th><th class="col-right">着陆 UV</th><th class="col-right">CTA 点击</th><th class="col-right">转化率</th></tr>
-                  </thead>
-                  <tbody></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 5. 主动推送与搜索/AI 可见度 -->
-        <section id="tab-growth" class="tab-panel">
-          <div class="metrics-strip" id="growth-kpis"></div>
-
-          <div class="panel-grid two-col">
-            <div class="panel panel-flush">
-              <div class="panel-head panel-head-pad">
-                <div>
-                  <h3>IndexNow 全球推送 &amp; 百度主动推送</h3>
-                  <p class="panel-sub">一键将全站最新 Sitemap 通知 Bing / Yandex / Naver 与百度</p>
-                </div>
-                <button class="btn btn-primary" id="btn-push-all-indexnow">全站推送 IndexNow</button>
-              </div>
-              <div class="table-wrap">
-                <table class="data-table" id="growth-sites-table">
-                  <thead>
                     <tr>
-                      <th>站点</th>
-                      <th>IndexNow</th>
-                      <th>百度 Token</th>
-                      <th class="col-right">推送操作</th>
+                      <th data-i18n="tr.thSource">Source</th>
+                      <th data-i18n="tr.thChannel">Channel</th>
+                      <th class="col-right" data-i18n="tr.thUv">Visitors UV</th>
+                      <th class="col-right" data-i18n="tr.thPv">Pageviews PV</th>
                     </tr>
                   </thead>
                   <tbody></tbody>
@@ -477,14 +437,105 @@
             <div class="panel panel-flush">
               <div class="panel-head panel-head-pad">
                 <div>
-                  <h3>推送回执日志</h3>
-                  <p class="panel-sub">每次提交的 URL 数量与引擎受理状态</p>
+                  <h3 data-i18n="tr.sitesTitle">Site Breakdown &amp; Top Landings</h3>
+                  <p class="panel-sub" data-i18n="tr.sitesSub">Includes real-user Core Web Vitals (LCP / TTFB)</p>
+                </div>
+                <div class="segmented segmented-sm">
+                  <button type="button" class="seg-btn active" data-trsub="sites" data-i18n="tr.subSites">By Site</button>
+                  <button type="button" class="seg-btn" data-trsub="pages" data-i18n="tr.subPages">Top Pages</button>
+                  <button type="button" class="seg-btn" data-trsub="seo" data-i18n="tr.subSeo">SEO Conversions</button>
+                </div>
+              </div>
+              <div class="table-wrap" id="traffic-sites-wrap">
+                <table class="data-table" id="traffic-sites-table">
+                  <thead>
+                    <tr>
+                      <th data-i18n="tr.thSite">Site</th>
+                      <th class="col-right">PV</th>
+                      <th class="col-right">UV</th>
+                      <th class="col-right" data-i18n="tr.thCnGlobal">CN / Global</th>
+                      <th class="col-right">LCP / TTFB</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div class="table-wrap" id="traffic-pages-wrap" hidden>
+                <table class="data-table" id="traffic-pages-table">
+                  <thead>
+                    <tr>
+                      <th data-i18n="bot.thDomain">Domain</th>
+                      <th data-i18n="tr.thPath">Landing Path</th>
+                      <th class="col-right">PV</th>
+                      <th class="col-right">UV</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div class="table-wrap" id="traffic-seo-wrap" hidden>
+                <table class="data-table" id="traffic-seo-table">
+                  <thead>
+                    <tr>
+                      <th data-i18n="bot.thDomain">Domain</th>
+                      <th data-i18n="tr.thSeoPath">SEO/GEO Landing</th>
+                      <th class="col-right" data-i18n="tr.thLandUv">Landing UV</th>
+                      <th class="col-right" data-i18n="tr.thCta">CTA Clicks</th>
+                      <th class="col-right" data-i18n="tr.thRate">Conv. Rate</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Push & Visibility -->
+        <section id="tab-growth" class="tab-panel">
+          <div class="metrics-strip" id="growth-kpis"></div>
+
+          <div class="panel-grid two-col">
+            <div class="panel panel-flush">
+              <div class="panel-head panel-head-pad">
+                <div>
+                  <h3 data-i18n="gr.pushTitle">IndexNow Global &amp; Baidu Push</h3>
+                  <p class="panel-sub" data-i18n="gr.pushSub">Submit fresh Sitemap URLs to Bing / Yandex / Naver and Baidu in one click</p>
+                </div>
+                <button class="btn btn-primary" id="btn-push-all-indexnow" data-i18n="gr.pushAll">Push All IndexNow</button>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table" id="growth-sites-table">
+                  <thead>
+                    <tr>
+                      <th data-i18n="gr.thSite">Site</th>
+                      <th>IndexNow</th>
+                      <th data-i18n="gr.thBaidu">Baidu Token</th>
+                      <th class="col-right" data-i18n="gr.thActions">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel panel-flush">
+              <div class="panel-head panel-head-pad">
+                <div>
+                  <h3 data-i18n="gr.logsTitle">Push Receipt Log</h3>
+                  <p class="panel-sub" data-i18n="gr.logsSub">URLs submitted and search engine acknowledgement status</p>
                 </div>
               </div>
               <div class="table-wrap">
                 <table class="data-table" id="growth-logs-table">
                   <thead>
-                    <tr><th>时间</th><th>站点</th><th>引擎</th><th class="col-right">URL 数</th><th>回执</th></tr>
+                    <tr>
+                      <th data-i18n="gr.thTime">Time</th>
+                      <th data-i18n="gr.thSite">Site</th>
+                      <th data-i18n="gr.thEngine">Engine</th>
+                      <th class="col-right" data-i18n="gr.thUrls">URLs</th>
+                      <th data-i18n="gr.thReceipt">Status</th>
+                    </tr>
                   </thead>
                   <tbody></tbody>
                 </table>
@@ -495,36 +546,36 @@
           <div class="panel panel-flush">
             <div class="panel-head panel-head-pad">
               <div>
-                <h3>搜索收录 &amp; GEO AI 引用可见度拨测</h3>
-                <p class="panel-sub">内置免 Key Bing 网页搜索拨测；配置联网 AI 模型后同步追踪大模型引用率</p>
+                <h3 data-i18n="gr.probeTitle">Search Indexing &amp; GEO Citation Probe</h3>
+                <p class="panel-sub" data-i18n="gr.probeSub">Built-in keyless Bing web probe; add an OpenAI-compatible LLM to track AI citation rates</p>
               </div>
-              <button class="btn btn-primary" id="btn-run-probe">立即全量拨测</button>
+              <button class="btn btn-primary" id="btn-run-probe" data-i18n="gr.probeAll">Run Full Probe</button>
             </div>
 
             <form id="add-query-form" class="toolbar-form">
               <select name="domain" id="query-domain-select" class="select-ctl"></select>
-              <input name="query" class="field-sm" placeholder="添加核心搜索词，例如：开源自托管 Overleaf 替代" required />
+              <input name="query" class="field-sm" data-i18n-placeholder="gr.queryPlaceholder" placeholder="Add target keyword, e.g. self-hosted SEO GEO monitor" required />
               <select name="intent_type" class="select-ctl">
-                <option value="non_brand">非品牌拉新词</option>
-                <option value="brand">品牌词</option>
+                <option value="non_brand" data-i18n="gr.optNonBrand">Non-Brand Acquisition</option>
+                <option value="brand" data-i18n="gr.optBrand">Brand Query</option>
               </select>
               <select name="locale" class="select-ctl">
-                <option value="zh">中文词</option>
-                <option value="en">英文词</option>
+                <option value="zh" data-i18n="gr.optZh">Chinese</option>
+                <option value="en" data-i18n="gr.optEn">English</option>
               </select>
-              <button type="submit" class="btn btn-secondary">添加监控词</button>
+              <button type="submit" class="btn btn-secondary" data-i18n="gr.addQuery">Add Query</button>
             </form>
 
             <div class="table-wrap">
               <table class="data-table" id="growth-queries-table">
                 <thead>
                   <tr>
-                    <th>监控关键词</th>
-                    <th>目标域名</th>
-                    <th>Bing 命中</th>
-                    <th>AI 引用</th>
-                    <th>命中链接 / 摘要</th>
-                    <th class="col-right">操作</th>
+                    <th data-i18n="gr.thQuery">Monitored Query</th>
+                    <th data-i18n="gr.thDomain">Target Domain</th>
+                    <th data-i18n="gr.thBing">Bing Hit</th>
+                    <th data-i18n="gr.thAiCite">AI Citation</th>
+                    <th data-i18n="gr.thSnippet">Matched URL / Snippet</th>
+                    <th class="col-right" data-i18n="gr.thOp">Actions</th>
                   </tr>
                 </thead>
                 <tbody></tbody>
@@ -535,43 +586,43 @@
           <div class="panel">
             <div class="panel-head">
               <div>
-                <h3>联网 AI 引用拨测端点（可选）</h3>
-                <p class="panel-sub">兼容 Perplexity（https://api.perplexity.ai · sonar）或任意 OpenAI 兼容联网模型</p>
+                <h3 data-i18n="gr.aiTitle">LLM Citation Probe Endpoint (Optional)</h3>
+                <p class="panel-sub" data-i18n="gr.aiSub">Compatible with Perplexity (https://api.perplexity.ai · sonar), DeepSeek, or any OpenAI-compatible API</p>
               </div>
               <span class="caption" id="ai-probe-status"></span>
             </div>
             <form id="ai-settings-form" class="inline-form">
-              <input name="base_url" id="ai-base-url" class="field-sm" placeholder="Base URL，如 https://api.perplexity.ai" />
-              <input name="model" id="ai-model" class="field-sm" placeholder="模型名，如 sonar" style="max-width:200px" />
-              <input name="api_key" id="ai-api-key" type="password" class="field-sm" placeholder="API Key（留空保持不变）" />
-              <button type="submit" class="btn btn-secondary">保存配置</button>
+              <input name="base_url" id="ai-base-url" class="field-sm" data-i18n-placeholder="gr.aiBasePlaceholder" placeholder="Base URL, e.g. https://api.perplexity.ai" />
+              <input name="model" id="ai-model" class="field-sm" data-i18n-placeholder="gr.aiModelPlaceholder" placeholder="Model, e.g. sonar" style="max-width:200px" />
+              <input name="api_key" id="ai-api-key" type="password" class="field-sm" data-i18n-placeholder="gr.aiKeyPlaceholder" placeholder="API Key (leave blank to keep existing)" />
+              <button type="submit" class="btn btn-secondary" data-i18n="gr.saveCfg">Save Settings</button>
             </form>
           </div>
         </section>
 
-        <!-- 5.5 官方搜索表现报表 (GSC & Bing Webmaster API) -->
+        <!-- 5.5 Official Search Performance (GSC & Bing Webmaster API) -->
         <section id="tab-search-console" class="tab-panel">
           <div class="metrics-strip" id="sc-kpis">
-            <div class="metric-cell"><div class="metric-label">搜索总点击</div><div class="metric-value">--</div><div class="metric-sub">GSC + Bing</div></div>
-            <div class="metric-cell"><div class="metric-label">搜索总曝光</div><div class="metric-value">--</div><div class="metric-sub">自然搜索展示</div></div>
-            <div class="metric-cell"><div class="metric-label">平均点击率 / 排名</div><div class="metric-value">--</div><div class="metric-sub">CTR &amp; Position</div></div>
-            <div class="metric-cell"><div class="metric-label">Bing 索引 / 机会词</div><div class="metric-value">--</div><div class="metric-sub">高曝光低点击雷达</div></div>
+            <div class="metric-cell"><div class="metric-label" data-i18n="sc.kpiClicks">Total Search Clicks</div><div class="metric-value">--</div><div class="metric-sub">GSC + Bing</div></div>
+            <div class="metric-cell"><div class="metric-label" data-i18n="sc.kpiImpr">Total Impressions</div><div class="metric-value">--</div><div class="metric-sub" data-i18n="sc.kpiImprSub">Organic search impressions</div></div>
+            <div class="metric-cell"><div class="metric-label" data-i18n="sc.kpiCtr">Avg CTR / Position</div><div class="metric-value">--</div><div class="metric-sub">CTR &amp; Position</div></div>
+            <div class="metric-cell"><div class="metric-label" data-i18n="sc.kpiIndex">Bing Indexed / Opportunities</div><div class="metric-value">--</div><div class="metric-sub" data-i18n="sc.kpiIndexSub">High-impression low-CTR radar</div></div>
           </div>
 
           <div class="panel">
             <div class="panel-head">
               <div>
-                <h3>官方搜索引擎曝光与点击趋势</h3>
-                <p class="panel-sub" id="sc-sync-meta">每日 07:30 自动同步 Bing / GSC 官方数据，支持按站点与引擎筛选</p>
+                <h3 data-i18n="sc.trendTitle">Official Search Impressions &amp; Clicks</h3>
+                <p class="panel-sub" id="sc-sync-meta" data-i18n="sc.trendSub">Auto-syncs Bing &amp; GSC daily at 07:30; filter by property or engine</p>
               </div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                <div class="segment" id="sc-provider-seg">
-                  <button type="button" class="seg-btn active" data-sc-provider="all">全部引擎</button>
+                <div class="segmented segmented-sm" id="sc-provider-seg">
+                  <button type="button" class="seg-btn active" data-sc-provider="all" data-i18n="sc.provAll">All Engines</button>
                   <button type="button" class="seg-btn" data-sc-provider="gsc">Google (GSC)</button>
                   <button type="button" class="seg-btn" data-sc-provider="bing">Bing</button>
                 </div>
-                <button type="button" class="btn btn-secondary" id="btn-sync-bing">同步 Bing</button>
-                <button type="button" class="btn btn-secondary" id="btn-sync-gsc">同步 GSC</button>
+                <button type="button" class="btn btn-secondary" id="btn-sync-bing" data-i18n="sc.syncBing">Sync Bing</button>
+                <button type="button" class="btn btn-secondary" id="btn-sync-gsc" data-i18n="sc.syncGsc">Sync GSC</button>
               </div>
             </div>
             <div id="chart-sc-trend" class="chart-box"></div>
@@ -580,41 +631,41 @@
           <div class="panel">
             <div class="panel-head">
               <div>
-                <h3>搜索词、落地页与索引明细</h3>
-                <p class="panel-sub">重点关注「CTR 优化机会词」（曝光 &ge; 10 且 CTR &lt; 3.5%），改写 Title/Description 即可快速拉升点击</p>
+                <h3 data-i18n="sc.detailTitle">Queries, Landing Pages &amp; Index Health</h3>
+                <p class="panel-sub" data-i18n="sc.detailSub">Focus on CTR Opportunities (Impressions ≥ 10 &amp; CTR &lt; 3.5%) — rewriting Title/Description boosts clicks fast</p>
               </div>
-              <div class="segment" id="sc-subtab-seg">
-                <button type="button" class="seg-btn active" data-sc-subtab="queries">热门搜索词</button>
-                <button type="button" class="seg-btn" data-sc-subtab="opps">CTR 优化机会词</button>
-                <button type="button" class="seg-btn" data-sc-subtab="pages">热门搜索落地页</button>
-                <button type="button" class="seg-btn" data-sc-subtab="index">索引与 Sitemap</button>
+              <div class="segmented segmented-sm" id="sc-subtab-seg">
+                <button type="button" class="seg-btn active" data-sc-subtab="queries" data-i18n="sc.subQueries">Top Queries</button>
+                <button type="button" class="seg-btn" data-sc-subtab="opps" data-i18n="sc.subOpps">CTR Opportunities</button>
+                <button type="button" class="seg-btn" data-sc-subtab="pages" data-i18n="sc.subPages">Top Landing Pages</button>
+                <button type="button" class="seg-btn" data-sc-subtab="index" data-i18n="sc.subIndex">Index &amp; Sitemaps</button>
               </div>
             </div>
 
             <div class="table-wrap" id="sc-queries-wrap">
               <table class="data-table" id="sc-queries-table">
-                <thead><tr><th>来源</th><th>站点</th><th>搜索词 (Query)</th><th class="num">点击</th><th class="num">曝光</th><th class="num">CTR</th><th class="num">平均排名</th></tr></thead>
+                <thead><tr><th data-i18n="sc.thSource">Engine</th><th data-i18n="sc.thSite">Domain</th><th data-i18n="sc.thQuery">Query</th><th class="num" data-i18n="sc.thClicks">Clicks</th><th class="num" data-i18n="sc.thImpr">Impressions</th><th class="num" data-i18n="sc.thCtr">CTR</th><th class="num" data-i18n="sc.thPos">Avg Pos</th></tr></thead>
                 <tbody></tbody>
               </table>
             </div>
 
             <div class="table-wrap" id="sc-opps-wrap" hidden>
               <table class="data-table" id="sc-opps-table">
-                <thead><tr><th>来源</th><th>站点</th><th>高曝光低点击机会词</th><th class="num">曝光</th><th class="num">点击</th><th class="num">当前 CTR</th><th class="num">平均排名</th></tr></thead>
+                <thead><tr><th data-i18n="sc.thSource">Engine</th><th data-i18n="sc.thSite">Domain</th><th data-i18n="sc.thOppQuery">High-Impression / Low-CTR Query</th><th class="num" data-i18n="sc.thImpr">Impressions</th><th class="num" data-i18n="sc.thClicks">Clicks</th><th class="num" data-i18n="sc.thCurCtr">Current CTR</th><th class="num" data-i18n="sc.thPos">Avg Pos</th></tr></thead>
                 <tbody></tbody>
               </table>
             </div>
 
             <div class="table-wrap" id="sc-pages-wrap" hidden>
               <table class="data-table" id="sc-pages-table">
-                <thead><tr><th>来源</th><th>搜索着陆页 (URL)</th><th class="num">点击</th><th class="num">曝光</th><th class="num">CTR</th><th class="num">平均排名</th></tr></thead>
+                <thead><tr><th data-i18n="sc.thSource">Engine</th><th data-i18n="sc.thUrl">Landing Page URL</th><th class="num" data-i18n="sc.thClicks">Clicks</th><th class="num" data-i18n="sc.thImpr">Impressions</th><th class="num" data-i18n="sc.thCtr">CTR</th><th class="num" data-i18n="sc.thPos">Avg Pos</th></tr></thead>
                 <tbody></tbody>
               </table>
             </div>
 
             <div class="table-wrap" id="sc-index-wrap" hidden>
               <table class="data-table" id="sc-index-table">
-                <thead><tr><th>来源</th><th>站点 / Sitemap</th><th class="num">已索引 / 收录</th><th class="num">已提交 / 已抓取</th><th class="num">错误数</th><th>最近同步</th></tr></thead>
+                <thead><tr><th data-i18n="sc.thSource">Engine</th><th data-i18n="sc.thSiteSm">Domain / Sitemap</th><th class="num" data-i18n="sc.thIndexed">Indexed</th><th class="num" data-i18n="sc.thSubmitted">Submitted / Crawled</th><th class="num" data-i18n="sc.thErrors">Errors</th><th data-i18n="sc.thSynced">Last Synced</th></tr></thead>
                 <tbody></tbody>
               </table>
             </div>
@@ -624,15 +675,15 @@
             <div class="panel">
               <div class="panel-head">
                 <div>
-                  <h3>Bing Webmaster 官方 API（服务器直连）</h3>
-                  <p class="panel-sub" id="sc-bing-status">在 Bing Webmaster → 右上角齿轮 → API 访问 → 生成 API Key</p>
+                  <h3 data-i18n="sc.bingTitle">Bing Webmaster API (Direct)</h3>
+                  <p class="panel-sub" id="sc-bing-status" data-i18n="sc.bingSub">Generate an API Key in Bing Webmaster → Settings → API Access</p>
                 </div>
               </div>
               <form id="sc-bing-form" class="inline-form" style="flex-direction:column;align-items:stretch;gap:10px">
-                <input name="bing_api_key" id="sc-bing-key" type="password" class="field-sm" placeholder="输入 Bing Webmaster API Key（留空保持不变）" />
+                <input name="bing_api_key" id="sc-bing-key" type="password" class="field-sm" data-i18n-placeholder="sc.bingPlaceholder" placeholder="Bing Webmaster API Key (leave blank to keep existing)" />
                 <div style="display:flex;gap:8px;align-items:center;justify-content:space-between">
-                  <span class="muted" style="font-size:12px">1 个 Key 自动同步全部已验证站点</span>
-                  <button type="submit" class="btn btn-primary">保存并立即同步 Bing</button>
+                  <span class="muted" style="font-size:12px" data-i18n="sc.bingNote">One key automatically syncs all verified properties</span>
+                  <button type="submit" class="btn btn-primary" data-i18n="sc.bingSave">Save &amp; Sync Bing</button>
                 </div>
               </form>
             </div>
@@ -640,62 +691,69 @@
             <div class="panel">
               <div class="panel-head">
                 <div>
-                  <h3>Google Search Console 官方 API</h3>
-                  <p class="panel-sub" id="sc-gsc-status">支持服务器代理直连，或使用本机/GitHub Actions 桥接脚本推送</p>
+                  <h3 data-i18n="sc.gscTitle">Google Search Console API</h3>
+                  <p class="panel-sub" id="sc-gsc-status" data-i18n="sc.gscSub">Connect directly, via proxy, or via local / GitHub Actions bridge script</p>
                 </div>
               </div>
               <form id="sc-gsc-form" class="inline-form" style="flex-direction:column;align-items:stretch;gap:10px">
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                   <input name="gsc_site_url" id="sc-gsc-site" class="field-sm" placeholder="sc-domain:example.com" style="flex:1;min-width:180px" />
-                  <input name="gsc_proxy_url" id="sc-gsc-proxy" class="field-sm" placeholder="可选海外代理 http://host:port" style="flex:1;min-width:180px" />
+                  <input name="gsc_proxy_url" id="sc-gsc-proxy" class="field-sm" data-i18n-placeholder="sc.gscProxyPlaceholder" placeholder="Optional HTTPS proxy http://host:port" style="flex:1;min-width:180px" />
                 </div>
-                <textarea name="gsc_service_account_json" id="sc-gsc-json" class="field-sm" rows="3" placeholder="可选：粘贴 Google Cloud Service Account JSON（留空保持不变；需在 GSC 设置→用户和权限中添加其 client_email 为受限/完整用户）" style="height:auto;padding:8px 10px;font-family:var(--mono);font-size:11.5px;resize:vertical"></textarea>
+                <textarea name="gsc_service_account_json" id="sc-gsc-json" class="field-sm" rows="3" data-i18n-placeholder="sc.gscJsonPlaceholder" placeholder="Optional: paste Google Cloud Service Account JSON (add client_email to GSC Settings → Users &amp; permissions)" style="height:auto;padding:8px 10px;font-family:var(--mono);font-size:11.5px;resize:vertical"></textarea>
                 <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-                  <button type="button" class="btn btn-secondary" id="btn-copy-gsc-cmd">复制本机/Actions 同步命令</button>
-                  <button type="submit" class="btn btn-primary">保存 GSC 配置</button>
+                  <button type="button" class="btn btn-secondary" id="btn-copy-gsc-cmd" data-i18n="sc.gscCopyCmd">Copy Local / Actions Bridge Command</button>
+                  <button type="submit" class="btn btn-primary" data-i18n="sc.gscSave">Save GSC Settings</button>
                 </div>
               </form>
             </div>
           </div>
         </section>
 
-        <!-- 6. 站点与标杆管理 -->
+        <!-- 6. Sites & Benchmarks -->
         <section id="tab-sites" class="tab-panel">
           <div class="panel">
             <div class="panel-head">
               <div>
-                <h3>新增受管站点或外部标杆</h3>
-                <p class="panel-sub">添加后自动入库并触发一次完整的 14 项 SEO &amp; GEO 体检</p>
+                <h3 data-i18n="st.addTitle">Add Managed Site or Benchmark</h3>
+                <p class="panel-sub" data-i18n="st.addSub">Automatically saves the property and triggers a full 14-point SEO &amp; GEO audit</p>
               </div>
             </div>
             <form id="add-site-form" class="inline-form">
-              <input name="domain" class="field-sm" placeholder="域名，如 docs.example.com" required />
-              <input name="name" class="field-sm" placeholder="显示名称" required />
+              <input name="domain" class="field-sm" data-i18n-placeholder="st.domPlaceholder" placeholder="Domain, e.g. docs.example.com" required />
+              <input name="name" class="field-sm" data-i18n-placeholder="st.namePlaceholder" placeholder="Display name" required />
               <select name="site_type" class="select-ctl">
-                <option value="owned">自有站群</option>
-                <option value="benchmark">外部参考标杆</option>
+                <option value="owned" data-i18n="st.optOwned">Owned Site</option>
+                <option value="benchmark" data-i18n="st.optBench">External Benchmark</option>
               </select>
               <select name="region_focus" class="select-ctl">
-                <option value="global">全球（中英）</option>
-                <option value="cn">主要国内</option>
-                <option value="overseas">主要海外</option>
+                <option value="global" data-i18n="st.optGlobal">Global (EN / ZH)</option>
+                <option value="cn" data-i18n="st.optCn">Mainland China</option>
+                <option value="overseas" data-i18n="st.optOverseas">Overseas / Global</option>
               </select>
-              <input name="notes" class="field-sm" placeholder="备注（可选）" />
-              <button type="submit" class="btn btn-primary">添加站点</button>
+              <input name="notes" class="field-sm" data-i18n-placeholder="st.notesPlaceholder" placeholder="Notes (optional)" />
+              <button type="submit" class="btn btn-primary" data-i18n="st.addBtn">Add Site</button>
             </form>
           </div>
 
           <div class="panel panel-flush">
             <div class="panel-head panel-head-pad">
               <div>
-                <h3>当前站群与对照标杆</h3>
-                <p class="panel-sub">标杆站仅做能力对照，不计入自有站群均分与推送范围</p>
+                <h3 data-i18n="st.listTitle">Managed Fleet &amp; Reference Benchmarks</h3>
+                <p class="panel-sub" data-i18n="st.listSub">Benchmark sites are tracked for comparison only and excluded from fleet averages and URL pushes</p>
               </div>
             </div>
             <div class="table-wrap">
               <table class="data-table" id="manage-sites-table">
                 <thead>
-                  <tr><th>站点</th><th>角色</th><th>目标区域</th><th>Umami 映射</th><th>备注</th><th class="col-right">操作</th></tr>
+                  <tr>
+                    <th data-i18n="st.thSite">Site</th>
+                    <th data-i18n="st.thRole">Role</th>
+                    <th data-i18n="st.thRegion">Target Region</th>
+                    <th data-i18n="st.thUmami">Umami Mapping</th>
+                    <th data-i18n="st.thNotes">Notes</th>
+                    <th class="col-right" data-i18n="st.thAction">Actions</th>
+                  </tr>
                 </thead>
                 <tbody></tbody>
               </table>
@@ -706,27 +764,27 @@
     </div>
   </div>
 
-  <!-- 单站诊断与资产工作台抽屉 -->
+  <!-- Site Diagnostics & Live Asset Drawer -->
   <div id="drawer-backdrop" class="drawer-backdrop" hidden>
     <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
       <div class="drawer-head">
         <div class="drawer-title-group">
-          <h3 id="drawer-title">站点详情</h3>
+          <h3 id="drawer-title" data-i18n="dr.defaultTitle">Site Details</h3>
           <p id="drawer-sub" class="panel-sub"></p>
         </div>
         <div class="drawer-actions">
-          <a id="drawer-visit" class="btn btn-secondary btn-xs" href="#" target="_blank" rel="noopener">访问站点 ↗</a>
-          <button id="drawer-recheck" class="btn btn-primary btn-xs">重新体检</button>
-          <button id="drawer-close" class="icon-btn" aria-label="关闭抽屉">
+          <a id="drawer-visit" class="btn btn-secondary btn-xs" href="#" target="_blank" rel="noopener" data-i18n="dr.visit">Visit Site ↗</a>
+          <button id="drawer-recheck" class="btn btn-primary btn-xs" data-i18n="dr.recheck">Re-audit</button>
+          <button id="drawer-close" class="icon-btn" data-i18n-aria="dr.closeAria" aria-label="Close drawer">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
         </div>
       </div>
 
       <div class="drawer-tabs">
-        <button type="button" class="dtab active" data-dtab="diag">体检诊断</button>
-        <button type="button" class="dtab" data-dtab="history">评分趋势</button>
-        <button type="button" class="dtab" data-dtab="assets">实时资产</button>
+        <button type="button" class="dtab active" data-dtab="diag" data-i18n="dr.tabDiag">Diagnostics</button>
+        <button type="button" class="dtab" data-dtab="history" data-i18n="dr.tabHistory">Score History</button>
+        <button type="button" class="dtab" data-dtab="assets" data-i18n="dr.tabAssets">Live Assets</button>
       </div>
 
       <div class="drawer-body" id="drawer-body"></div>
@@ -735,6 +793,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=5" type="module"></script>
+  <script src="/static/app.js?v=6" type="module"></script>
 </body>
 </html>
