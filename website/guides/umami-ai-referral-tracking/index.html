@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tracking ChatGPT, Perplexity, Claude &amp; DeepSeek Referrals with Umami — IndexRadar</title>
+  <meta name="description" content="Connect IndexRadar read-only to Umami PostgreSQL to attribute human visitors arriving from ChatGPT, Perplexity, Claude, Gemini, DeepSeek, Kimi, and traditional search engines." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://radar.nghqqa.cn/guides/umami-ai-referral-tracking/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Tracking AI Search Referrals with Umami &amp; IndexRadar" />
+  <meta property="og:description" content="Measure real human traffic and CTA conversions coming from ChatGPT, Perplexity, Claude, and DeepSeek." />
+  <meta property="og:url" content="https://radar.nghqqa.cn/guides/umami-ai-referral-tracking/" />
+  <meta property="og:image" content="https://radar.nghqqa.cn/assets/screenshots/overview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%230071e3' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%231d1d1f' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%230071e3'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../../assets/site.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": "Tracking ChatGPT, Perplexity, Claude & DeepSeek Referrals with Umami",
+        "description": "Zero-overhead read-only Umami integration in IndexRadar for attributing AI search referrals and CN vs. overseas traffic.",
+        "datePublished": "2026-12-29",
+        "dateModified": "2026-12-29",
+        "author": {"@type": "Organization", "name": "IndexRadar"},
+        "mainEntityOfPage": "https://radar.nghqqa.cn/guides/umami-ai-referral-tracking/"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {"@type": "ListItem", "position": 1, "name": "IndexRadar", "item": "https://radar.nghqqa.cn/"},
+          {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://radar.nghqqa.cn/#guides"},
+          {"@type": "ListItem", "position": 3, "name": "Umami AI Referral Tracking", "item": "https://radar.nghqqa.cn/guides/umami-ai-referral-tracking/"}
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <nav class="gnav" aria-label="Main Navigation">
+    <div class="gnav-in">
+      <a class="brand" href="../../">IndexRadar</a>
+      <div class="gnav-links">
+        <a href="../../#capabilities">Capabilities</a>
+        <a href="../../#preview">Console</a>
+        <a href="../../#guides">Guides</a>
+      </div>
+      <div class="gnav-act">
+        <a class="nav-lang" href="../../zh/">简体中文</a>
+        <a class="nav-pill" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <header class="article-hero sec-gray">
+      <div class="wrap">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="../../">IndexRadar</a> <span>/</span> <a href="../../#guides">Guides</a> <span>/</span> <span>Umami AI Referral Tracking</span>
+        </nav>
+        <h1 class="h-sec">Tracking ChatGPT, Perplexity &amp; DeepSeek Referrals with Umami</h1>
+        <p class="sub" style="margin-top:14px">Close the GEO feedback loop: correlate AI crawler visits in Nginx logs with actual human clicks arriving from LLM answer cards.</p>
+      </div>
+    </header>
+
+    <section class="sec sec-white">
+      <div class="wrap article-body">
+        <h2>Optional Read-Only Integration</h2>
+        <p>IndexRadar runs completely standalone without Umami. When you already self-host Umami, pass <code>UMAMI_DB_URL</code> and launch with <code>docker-compose.with-umami.yml</code> to query Umami's PostgreSQL tables directly with a lightweight 3-connection read-only pool.</p>
+
+        <h2>Supported AI Search Referrer Dictionary</h2>
+        <p>IndexRadar classifies inbound referrers into six clear channels—<strong>AI Search</strong>, <strong>Global Search</strong>, <strong>China Search</strong>, <strong>External Referral</strong>, <strong>Internal Fleet</strong>, and <strong>Direct</strong>—automatically recognizing <code>chatgpt.com</code>, <code>perplexity.ai</code>, <code>claude.ai</code>, <code>gemini.google.com</code>, <code>copilot.microsoft.com</code>, <code>chat.deepseek.com</code>, <code>kimi.moonshot.cn</code>, <code>doubao.com</code>, <code>metaso.cn</code>, <code>phind.com</code>, and <code>grok.com</code>.</p>
+
+        <h2>Landing Page &amp; CTA Conversion Attribution</h2>
+        <p>IndexRadar also aggregates visits and <code>seo_cta_click</code> events across <code>/en/</code>, <code>/guides/</code>, and <code>/alternatives/</code> landing pages so you can see which SEO/GEO guides actually convert into product clicks.</p>
+        <p style="margin-top:28px"><a class="btn btn-primary" href="../../#quickstart">Deploy IndexRadar in 1 Minute</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="sec-black site-footer">
+    <div class="wrap footer-meta">
+      <span>&copy; 2026 IndexRadar &middot; MIT License</span>
+      <div class="footer-links">
+        <a href="../../">Home</a>
+        <a href="../nginx-ai-bot-radar/">Nginx Bot Radar</a>
+        <a href="../gsc-bridge-self-hosted/">GSC Bridge Guide</a>
+        <a href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

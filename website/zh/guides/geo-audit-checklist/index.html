@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>14 项 SEO &amp; GEO 满分体检清单（llms.txt / AI 爬虫 / JSON-LD）— IndexRadar</title>
+  <meta name="description" content="完整拆解 IndexRadar 100 分制 SEO（50分）+ GEO（50分）自动巡检评分标准，涵盖 SSR 首屏字数、Canonical、hreflang、robots.txt AI 爬虫策略、sitemap.xml、llms.txt 与 llms-full.txt。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://radar.nghqqa.cn/zh/guides/geo-audit-checklist/" />
+  <link rel="alternate" hreflang="en" href="https://radar.nghqqa.cn/guides/geo-audit-checklist/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://radar.nghqqa.cn/zh/guides/geo-audit-checklist/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:title" content="14 项 SEO &amp; GEO 满分体检清单 — IndexRadar" />
+  <meta property="og:description" content="手把手把你的独立站点优化到 SEO + GEO 满分，兼顾 Google、Bing、百度与 ChatGPT/Perplexity/DeepSeek 引用。" />
+  <meta property="og:url" content="https://radar.nghqqa.cn/zh/guides/geo-audit-checklist/" />
+  <meta property="og:image" content="https://radar.nghqqa.cn/assets/screenshots/audits.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%230071e3' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%231d1d1f' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%230071e3'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../../../assets/site.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "inLanguage": "zh-CN",
+    "headline": "14 项 SEO & GEO 满分体检清单（llms.txt、AI 爬虫与 JSON-LD 实战）",
+    "description": "IndexRadar 100 分制 SEO + GEO 评分细则，帮助独立开发者同时拿满传统搜索引擎和 AI 搜索引擎的抓取红利。",
+    "datePublished": "2026-12-29",
+    "dateModified": "2026-12-29",
+    "author": {"@type": "Organization", "name": "IndexRadar"},
+    "mainEntityOfPage": "https://radar.nghqqa.cn/zh/guides/geo-audit-checklist/"
+  }
+  </script>
+</head>
+<body>
+  <nav class="gnav" aria-label="主导航">
+    <div class="gnav-in">
+      <a class="brand" href="../../">IndexRadar</a>
+      <div class="gnav-links">
+        <a href="../../#capabilities">核心能力</a>
+        <a href="../../#preview">控制台预览</a>
+        <a href="../../#guides">实践指南</a>
+      </div>
+      <div class="gnav-act">
+        <a class="nav-lang" href="../../../guides/geo-audit-checklist/">English</a>
+        <a class="nav-pill" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <header class="article-hero sec-gray">
+      <div class="wrap">
+        <nav class="breadcrumb" aria-label="面包屑导航">
+          <a href="../../">IndexRadar 中文官网</a> <span>/</span> <a href="../../#guides">实践指南</a> <span>/</span> <span>14 项 SEO &amp; GEO 满分清单</span>
+        </nav>
+        <h1 class="h-sec">14 项 SEO &amp; GEO 满分体检清单</h1>
+        <p class="sub" style="margin-top:14px">为什么很多现代前端站点在搜索引擎和 AI 回答里完全隐身？照这份 50+50 评分细则逐项补齐，即可稳拿 95–100 分。</p>
+      </div>
+    </header>
+
+    <section class="sec sec-white">
+      <div class="wrap article-body">
+        <h2>第一部分：传统技术 SEO（50 分）</h2>
+        <ul>
+          <li><strong>HTTPS 可用性、TTFB 与证书余期：</strong>首页返回 HTTP 200，SSL 证书剩余有效期大于 14 天；若面向百度，建议配置 RSA 证书或 RSA+ECDSA 双证书。</li>
+          <li><strong>SSR 首屏纯文本厚度：</strong>不执行 JS 时原始 HTML 应至少包含 600 字实质正文，避免空壳 SPA 导致爬虫只抓到空白 <code>&lt;div id="root"&gt;</code>。</li>
+          <li><strong>标题、摘要、单 H1 与 Canonical：</strong>每页唯一 <code>&lt;h1&gt;</code>、精准 <code>&lt;title&gt;</code>/<code>description</code> 与自指 <code>canonical</code>，防止带参链接分散权重。</li>
+          <li><strong>双语 <code>hreflang</code> 与 Sitemap 矩阵：</strong>全站至少构建 10 个以上高质量场景/指南/对比 URL，并在 <code>sitemap.xml</code> 标注多语言互链。</li>
+        </ul>
+
+        <h2>第二部分：GEO / AI 搜索友好度（50 分）</h2>
+        <ul>
+          <li><strong><code>robots.txt</code> 显式放行 AI 爬虫：</strong>检查未误封 <code>OAI-SearchBot</code>、<code>GPTBot</code>、<code>PerplexityBot</code>、<code>ClaudeBot</code>、<code>Claude-SearchBot</code> 与 <code>Google-Extended</code>。</li>
+          <li><strong>JSON-LD 结构化实体图谱：</strong>内嵌 <code>SoftwareApplication</code>、<code>Organization</code>、<code>FAQPage</code> 或 <code>TechArticle</code>，让 AI 抽取精确事实参数。</li>
+          <li><strong><code>/llms.txt</code> 与 <code>/llms-full.txt</code>：</strong>分别提供精炼站点索引与完整技术文档纯文本，禁止 SPA fallback 返回 HTML 冒充文本文件。</li>
+          <li><strong><code>Accept: text/markdown</code> 内容协商（加分项）：</strong>非 CDN 源站可在 Nginx 中检测 <code>Accept: text/markdown</code> 直接返回 Markdown 知识文档（注意：套了不按 <code>Accept</code> 分缓存 CDN 的域名切勿改写根路径）。</li>
+        </ul>
+        <p style="margin-top:28px"><a class="btn btn-primary" href="../../#quickstart">1 分钟部署 IndexRadar 自动巡检</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="sec-black site-footer">
+    <div class="wrap footer-meta">
+      <span>&copy; 2026 IndexRadar &middot; MIT License</span>
+      <div class="footer-links">
+        <a href="../../">中文首页</a>
+        <a href="../nginx-ai-bot-radar/">Nginx 爬虫雷达</a>
+        <a href="../gsc-bridge-self-hosted/">GSC 桥接指南</a>
+        <a href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

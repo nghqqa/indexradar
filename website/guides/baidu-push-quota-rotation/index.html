@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Automating Baidu Push API Under a 10-URL Daily Quota — IndexRadar</title>
+  <meta name="description" content="How IndexRadar uses persistent cursor rotation (baidu_push_cursor) and automatic quota fallback to index multi-site sitemaps on Baidu without hitting HTTP 400 over-quota errors." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://radar.nghqqa.cn/guides/baidu-push-quota-rotation/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Automating Baidu Push API Under a 10-URL Daily Quota — IndexRadar" />
+  <meta property="og:description" content="Cursor-based sitemap rotation and dual RSA/ECDSA TLS configuration for reliable Baidu indexing." />
+  <meta property="og:url" content="https://radar.nghqqa.cn/guides/baidu-push-quota-rotation/" />
+  <meta property="og:image" content="https://radar.nghqqa.cn/assets/screenshots/overview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%230071e3' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%231d1d1f' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%230071e3'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../../assets/site.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": "Automating Baidu Push API Under a 10-URL Daily Quota",
+        "description": "Solve Baidu over-quota rejections and legacy TLS handshake failures when indexing multi-site fleets.",
+        "datePublished": "2026-12-29",
+        "dateModified": "2026-12-29",
+        "author": {"@type": "Organization", "name": "IndexRadar"},
+        "mainEntityOfPage": "https://radar.nghqqa.cn/guides/baidu-push-quota-rotation/"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {"@type": "ListItem", "position": 1, "name": "IndexRadar", "item": "https://radar.nghqqa.cn/"},
+          {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://radar.nghqqa.cn/#guides"},
+          {"@type": "ListItem", "position": 3, "name": "Baidu Push Quota Rotation", "item": "https://radar.nghqqa.cn/guides/baidu-push-quota-rotation/"}
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <nav class="gnav" aria-label="Main Navigation">
+    <div class="gnav-in">
+      <a class="brand" href="../../">IndexRadar</a>
+      <div class="gnav-links">
+        <a href="../../#capabilities">Capabilities</a>
+        <a href="../../#preview">Console</a>
+        <a href="../../#guides">Guides</a>
+      </div>
+      <div class="gnav-act">
+        <a class="nav-lang" href="../../zh/">简体中文</a>
+        <a class="nav-pill" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <header class="article-hero sec-gray">
+      <div class="wrap">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="../../">IndexRadar</a> <span>/</span> <a href="../../#guides">Guides</a> <span>/</span> <span>Baidu Push Quota Rotation</span>
+        </nav>
+        <h1 class="h-sec">Automating Baidu Push API Under a 10-URL Daily Quota</h1>
+        <p class="sub" style="margin-top:14px">How cursor-based sitemap slicing and dual RSA+ECDSA TLS certificates keep Baidu indexing reliable for indie sites.</p>
+      </div>
+    </header>
+
+    <section class="sec sec-white">
+      <div class="wrap article-body">
+        <h2>The 10-URL/Day Over-Quota Problem</h2>
+        <p>New personal-ICP sites on Baidu Search Resource Platform typically start with a strict <strong>10 URLs/day</strong> API push quota. Naive push scripts that blindly submit the entire <code>sitemap.xml</code> receive <code>HTTP 400 {"error":400,"message":"over quota"}</code> and push zero URLs.</p>
+
+        <h2>How IndexRadar Solves It Automatically</h2>
+        <ul>
+          <li><strong>Persistent Per-Site Cursor:</strong> IndexRadar stores <code>baidu_push_cursor</code> in PostgreSQL so every morning at 08:30 (Asia/Shanghai) it slices the next batch of URLs from your live <code>sitemap.xml</code> and wraps cleanly back to 0 when the full sitemap finishes.</li>
+          <li><strong>Automatic Fallback &amp; Auto-Scaling:</strong> If Baidu returns <code>over quota</code> on a larger batch, IndexRadar immediately retries with the next 10 URLs. Once your site gains trust and Baidu increases your quota, IndexRadar automatically scales up to 100 URLs/day without manual config edits.</li>
+          <li><strong>Legacy TLS Compatibility Tip:</strong> Baidu's site verifier sometimes fails TLS 1.2 handshakes against ECDSA-only certificates. Adding a dual RSA certificate alongside ECDSA in Nginx fixes verification failures while preserving TLS 1.3 for modern browsers.</li>
+        </ul>
+        <p style="margin-top:28px"><a class="btn btn-primary" href="../../#quickstart">Deploy IndexRadar in 1 Minute</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="sec-black site-footer">
+    <div class="wrap footer-meta">
+      <span>&copy; 2026 IndexRadar &middot; MIT License</span>
+      <div class="footer-links">
+        <a href="../../">Home</a>
+        <a href="../geo-audit-checklist/">14-Point Checklist</a>
+        <a href="../umami-ai-referral-tracking/">AI Referral Tracking</a>
+        <a href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

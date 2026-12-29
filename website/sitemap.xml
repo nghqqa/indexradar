@@ -20,21 +20,69 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://radar.nghqqa.cn/" />
   </url>
   <url>
+    <loc>https://radar.nghqqa.cn/alternatives/indexradar-vs-ahrefs-semrush/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://radar.nghqqa.cn/guides/geo-audit-checklist/</loc>
     <lastmod>2026-12-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://radar.nghqqa.cn/guides/geo-audit-checklist/" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://radar.nghqqa.cn/zh/guides/geo-audit-checklist/" />
   </url>
   <url>
     <loc>https://radar.nghqqa.cn/guides/nginx-ai-bot-radar/</loc>
     <lastmod>2026-12-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://radar.nghqqa.cn/guides/nginx-ai-bot-radar/" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://radar.nghqqa.cn/zh/guides/nginx-ai-bot-radar/" />
   </url>
   <url>
     <loc>https://radar.nghqqa.cn/guides/gsc-bridge-self-hosted/</loc>
     <lastmod>2026-12-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://radar.nghqqa.cn/guides/gsc-bridge-self-hosted/" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://radar.nghqqa.cn/zh/guides/gsc-bridge-self-hosted/" />
+  </url>
+  <url>
+    <loc>https://radar.nghqqa.cn/guides/baidu-push-quota-rotation/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://radar.nghqqa.cn/guides/umami-ai-referral-tracking/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://radar.nghqqa.cn/zh/guides/geo-audit-checklist/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://radar.nghqqa.cn/guides/geo-audit-checklist/" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://radar.nghqqa.cn/zh/guides/geo-audit-checklist/" />
+  </url>
+  <url>
+    <loc>https://radar.nghqqa.cn/zh/guides/nginx-ai-bot-radar/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://radar.nghqqa.cn/guides/nginx-ai-bot-radar/" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://radar.nghqqa.cn/zh/guides/nginx-ai-bot-radar/" />
+  </url>
+  <url>
+    <loc>https://radar.nghqqa.cn/zh/guides/gsc-bridge-self-hosted/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://radar.nghqqa.cn/guides/gsc-bridge-self-hosted/" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://radar.nghqqa.cn/zh/guides/gsc-bridge-self-hosted/" />
   </url>
 </urlset>
