@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: indexradar-db
+    restart: unless-stopped
+    mem_limit: 192m
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-indexradar}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-indexradar_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-indexradar}
+    volumes:
+      - indexradar_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-indexradar} -d ${POSTGRES_DB:-indexradar}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  indexradar:
+    build:
+      context: .
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
+    container_name: indexradar
+    restart: unless-stopped
+    mem_limit: 128m
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${BIND_HOST:-127.0.0.1}:${APP_PORT:-8790}:8790"
+    env_file:
+      - .env
+    environment:
+      SEO_DB_URL: postgresql://${POSTGRES_USER:-indexradar}:${POSTGRES_PASSWORD:-indexradar_change_me}@db:5432/${POSTGRES_DB:-indexradar}
+    volumes:
+      # Optional: mount host Nginx log directory (read-only) for real-time Search & AI Bot Radar
+      - ${HOST_NGINX_LOG_DIR:-./logs}:/var/log/nginx:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8790/api/health', timeout=4)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+volumes:
+  indexradar_pgdata:

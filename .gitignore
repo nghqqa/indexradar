@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.secrets/
+*.pem
+*.key
+*service-account*.json
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+logs/
+*.log
+.DS_Store
+Thumbs.db

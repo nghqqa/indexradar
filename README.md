@@ -1,0 +1,134 @@
+# IndexRadar
+
+**Self-hosted multi-site SEO & GEO (AI Search) observability, crawler radar, and indexing console — built to run on a 1–2 GB RAM VPS (~55 MiB container footprint).**
+
+[English](./README.md) | [简体中文](./README_CN.md)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-0f172a.svg)](./LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2563eb.svg)](https://www.python.org/)
+[![Docker Ready](https://img.shields.io/badge/Docker-Compose-0ea5e9.svg)](./docker-compose.yml)
+
+---
+
+## Why IndexRadar?
+
+Traditional SEO dashboards only look at classic Google keywords. In 2026, indie hackers and multi-site operators need one lightweight control plane that answers four questions every day:
+
+1. **Are my sites ready for both search engines and AI answer engines (GEO)?** — Automated 14-point audit (SEO 50 + GEO 50 = 100) checking SSR content density, canonical, Open Graph, JSON-LD, `hreflang`, `robots.txt` AI bot policy, `sitemap.xml`, `llms.txt`, `llms-full.txt`, and `Accept: text/markdown` negotiation.
+2. **Are Googlebot, Bingbot, Baiduspider, OAI-SearchBot, GPTBot, PerplexityBot, and ClaudeBot actually crawling my pages — or hitting 4xx/5xx?** — Zero-overhead incremental Nginx log parser with hourly bot trends, top crawled paths, and recent crawler errors.
+3. **What are Google Search Console & Bing Webmaster actually reporting?** — Native Bing Webmaster API + Google Search Console API integration (with a built-in local/GitHub Actions bridge script for servers that cannot reach `googleapis.com` directly), plus a CTR Opportunity Radar for high-impression / low-click queries.
+4. **Are my URLs getting pushed and cited by LLMs?** — Scheduled IndexNow & Baidu API push (with cursor-based daily quota rotation) + live Bing Web & OpenAI-compatible RAG-GEO citation probing (works with DeepSeek, OpenAI, OpenRouter, etc.).
+
+---
+
+## Feature Highlights
+
+| Module | Capabilities |
+| :--- | :--- |
+| **14-Point SEO & GEO Auditor** | Scheduled & on-demand audits for owned sites + external benchmark sites; live asset inspector (`robots.txt`, `sitemap.xml`, `llms.txt`, `llms-full.txt`) & score history chart. |
+| **Search & AI Bot Radar** | Parses structured Nginx TSV logs incrementally (`inode` + byte offset safe across logrotate); classifies 30+ AI crawlers, global search bots, and CN search bots. |
+| **Official GSC & Bing Console** | Dual-engine clicks/impressions/CTR/position trend, Top Queries, Top Pages, Index & Sitemap health snapshots, and CTR Opportunity Radar. |
+| **IndexNow & Baidu Push Engine** | One-click or scheduled Sitemap URL submission to IndexNow (Bing/Yandex/Naver/Seznam) and Baidu Push API with automatic cursor rotation under daily quotas. |
+| **GEO Citation Probing** | Tracks Brand vs. Non-Brand queries across Bing Web search and RAG-grounded LLM answers (DeepSeek / OpenAI-compatible API). |
+| **Optional Umami Traffic Bridge** | Optionally connects read-only to your existing Umami PostgreSQL database to correlate AI referrals (ChatGPT, Perplexity, Claude, DeepSeek, Kimi, etc.) and CN vs. Overseas traffic. |
+| **Ultra-Lightweight Footprint** | FastAPI + vanilla ES modules + ECharts + PostgreSQL 16; app container runs at **~55 MiB RAM** (`mem_limit: 128m`). |
+
+---
+
+## Architecture
+
+```text
+                        +---------------------------------------+
+  Owned & Benchmark     |             IndexRadar                |
+  Sites (HTTPS) ------->|  FastAPI + APScheduler (~55 MiB RAM)  |---> PostgreSQL 16
+                        |                                       |     (indexradar DB)
+  Nginx Access Logs --->|  - 14-point SEO & GEO Auditor         |
+  (read-only mount)     |  - Incremental AI/Search Bot Parser   |
+                        |  - IndexNow & Baidu Quota Pusher      |
+  Bing Webmaster API -->|  - RAG-GEO Citation Prober (LLM)      |
+  Google Search Console>|  - GSC / Bing Search Performance      |
+  (Direct or Bridge)    |  - Optional Umami Read-Only Adapter   |---> Optional Umami DB
+                        +-------------------+-------------------+
+                                            |
+                                    Single-Page UI
+                             (Operate Dashboard + ECharts)
+```
+
+---
+
+## Quick Start (1 Minute with Docker Compose)
+
+```bash
+git clone https://github.com/nghqqa/indexradar.git
+cd indexradar
+cp .env.example .env
+```
+
+Edit `.env` and set at least `ADMIN_PASSWORD`, `SESSION_SECRET`, and `POSTGRES_PASSWORD`:
+
+```env
+ADMIN_PASSWORD=your-strong-admin-password
+SESSION_SECRET=replace-with-a-random-64-char-hex-string
+POSTGRES_PASSWORD=your-strong-db-password
+# Optional: pre-seed domains on first startup
+SEED_SITES=example.com,docs.example.com
+```
+
+Start the stack (bundles `postgres:16-alpine` automatically; no external database required):
+
+```bash
+mkdir -p logs
+docker compose up -d --build
+```
+
+Open `http://127.0.0.1:8790` (or reverse-proxy it behind HTTPS using [`deploy/nginx-indexradar.conf`](./deploy/nginx-indexradar.conf)) and sign in with `ADMIN_PASSWORD`.
+
+> **Tip for users in mainland China**: Pass `PIP_INDEX_URL=https://mirrors.cloud.tencent.com/pypi/simple` in `.env` to accelerate Docker image builds.
+>
+> **Already running Umami?** Use [`docker-compose.with-umami.yml`](./docker-compose.with-umami.yml) and set `UMAMI_DB_URL` + `UMAMI_PUBLIC_URL` in `.env` to share your existing PostgreSQL instance and unlock the Global Traffic & AI Referral tab.
+
+---
+
+## Enabling the Search & AI Bot Radar (Nginx)
+
+Add the structured TSV log format from [`deploy/nginx-indexradar.conf`](./deploy/nginx-indexradar.conf) inside your Nginx `http { ... }` block:
+
+```nginx
+log_format indexradar_tsv '$time_iso8601\t$host\t$remote_addr\t$status\t'
+                          '$request_method\t$request_uri\t$request_time\t'
+                          '$http_referer\t$http_user_agent';
+
+access_log /var/log/nginx/indexradar.access.log indexradar_tsv;
+```
+
+Then set `HOST_NGINX_LOG_DIR=/var/log/nginx` in `.env` and reload Nginx (`nginx -t && systemctl reload nginx`). IndexRadar incrementally tails the log every 60 seconds without double-counting across log rotations.
+
+---
+
+## Connecting Google Search Console & Bing Webmaster
+
+1. **Bing Webmaster Tools**: Generate an API key in Bing Webmaster (`Settings -> API Access`) and paste it in the **Search Performance (GSC/Bing)** tab. One key automatically syncs all verified properties.
+2. **Google Search Console**:
+   - **Direct / Proxy**: Add your Google Cloud Service Account `client_email` as a Restricted/Full user in GSC, then paste the JSON (and optional `gsc_proxy_url`) in the UI.
+   - **Bridge Mode (for servers that cannot reach `googleapis.com`)**: Run [`scripts/sync_gsc_local.py`](./scripts/sync_gsc_local.py) locally or via GitHub Actions Cron:
+
+```bash
+pip install google-auth requests httpx
+python scripts/sync_gsc_local.py \
+  --creds ./gsc-service-account.json \
+  --site sc-domain:example.com \
+  --hub https://radar.example.com \
+  --token <INGEST_TOKEN_FROM_DASHBOARD>
+```
+
+---
+
+## Environment Variables
+
+See [`.env.example`](./.env.example) for the complete list of supported configuration options (`APP_NAME`, `APP_SUBTITLE`, `NODE_LABEL`, `SEED_SITES`, `UMAMI_DB_URL`, `UMAMI_PUBLIC_URL`, `INTERNAL_ROOT_DOMAIN`, `NGINX_BOT_LOG_FILE`, `AUDIT_INTERVAL_MINUTES`, etc.).
+
+---
+
+## License
+
+[MIT](./LICENSE) © 2026 [nghqqa](https://github.com/nghqqa)

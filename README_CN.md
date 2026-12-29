@@ -1,0 +1,100 @@
+# IndexRadar（收录雷达）
+
+**轻量级自托管多站点 SEO & GEO（AI 搜索优化）巡检、爬虫雷达与收录增长控制台 —— 单容器仅占约 55 MiB 内存，1–2 GB 轻量云 VPS 轻松运行。**
+
+[English](./README.md) | [简体中文](./README_CN.md)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-0f172a.svg)](./LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2563eb.svg)](https://www.python.org/)
+[![Docker Ready](https://img.shields.io/badge/Docker-Compose-0ea5e9.svg)](./docker-compose.yml)
+
+---
+
+## 为什么做 IndexRadar？
+
+独立开发者和站群站长同时维护多个官网、文档站、工具站时，传统 SEO 工具要么动辄几十美元月费，要么完全看不到 **AI 搜索引擎（GEO）** 的抓取与引用情况。IndexRadar 用一个极简控制台统一解决 4 个核心问题：
+
+1. **站点的 SEO & GEO 基本功是否达标？** — 14 项自动化巡检评分体系（SEO 50 分 + GEO 50 分 = 100 分），覆盖首屏 SSR 文本厚度、Canonical、OG 标签、JSON-LD 结构化数据、`hreflang`、`robots.txt` AI 爬虫放行策略、`sitemap.xml`、`llms.txt`、`llms-full.txt` 以及 `Accept: text/markdown` 内容协商，并支持接入外部标杆站量化差距。
+2. **搜索引擎和 AI 爬虫到底有没有来抓？抓到了哪些 4xx/5xx？** — 零侵入增量解析 Nginx 访问日志（基于 `inode` + 偏移量持久化，天然兼容 `logrotate`），实时区分 30+ 种 AI 爬虫（`OAI-SearchBot`、`GPTBot`、`PerplexityBot`、`ClaudeBot`、`DeepSeekBot` 等）、海外搜索引擎与国内搜索引擎（`Baiduspider`、`Bytespider` 等）。
+3. **Google 和 Bing 官方后台的真实曝光、点击与高潜词是什么？** — 原生接入 **Bing Webmaster API** 与 **Google Search Console API**，自动计算「高曝光低点击（CTR 机会雷达）」词库与 Sitemap 索引健康快照；内置本地 / GitHub Actions 桥接脚本，**国内服务器无法直连 `googleapis.com` 也能丝滑同步 GSC 数据**。
+4. **新页面如何快速推送，并验证大模型有没有引用我的网站？** — 内置 **IndexNow 全球秒推**、**百度主动推送（带游标轮转，自动适配每日 10 条配额并随配额上涨自动扩容）**，以及基于实时搜索上下文的 **RAG-GEO 可见度拨测**（支持 DeepSeek 及任意 OpenAI 兼容 API）。
+
+---
+
+## 核心功能一览
+
+- **14 项 SEO & GEO 体检矩阵**：定时自动巡检 + 单站即时重检 + 评分历史趋势图 + 在线预览 `robots.txt` / `sitemap.xml` / `llms.txt` / `llms-full.txt`。
+- **搜索 & AI 爬虫雷达**：按小时统计 AI / 海外搜索 / 国内搜索抓取趋势、Top 抓取路径、最近 4xx/5xx 报错样本。
+- **官方搜索表现（GSC + Bing）**：双引擎曝光/点击/CTR/平均排名曲线、Top 搜索词、Top 落地页、CTR 优化机会词雷达与 Sitemap 错误监控。
+- **自动推送与可见度拨测**：一键/定时向 IndexNow 与百度提交全站 Sitemap URL；区分品牌词（Brand）与非品牌拉新痛点词（Non-Brand）监测 Bing 排名与大模型引用率。
+- **可选 Umami 流量归因集成**：不依赖 Umami 即可独立运行；如果服务器已有 Umami，只需填写 `UMAMI_DB_URL` 即可只读聚合国内外访客占比、ChatGPT / Perplexity / DeepSeek / Kimi 等 AI 引流来源与落地页 CTA 转化。
+
+---
+
+## 一分钟 Docker Compose 快速启动
+
+```bash
+git clone https://github.com/nghqqa/indexradar.git
+cd indexradar
+cp .env.example .env
+```
+
+编辑 `.env`，至少修改管理员密码、Session 密钥与数据库密码：
+
+```env
+ADMIN_PASSWORD=your-strong-admin-password
+SESSION_SECRET=replace-with-a-random-64-char-hex-string
+POSTGRES_PASSWORD=your-strong-db-password
+# 可选：首次启动自动预置站点（逗号分隔）
+SEED_SITES=example.com,docs.example.com
+# 国内服务器推荐取消下面注释加速 Docker 构建：
+PIP_INDEX_URL=https://mirrors.cloud.tencent.com/pypi/simple
+```
+
+启动服务（内置 `postgres:16-alpine`，开箱即用）：
+
+```bash
+mkdir -p logs
+docker compose up -d --build
+```
+
+访问 `http://127.0.0.1:8790`（生产环境建议参考 [`deploy/nginx-indexradar.conf`](./deploy/nginx-indexradar.conf) 配置 HTTPS 反代并加上 `X-Robots-Tag: noindex, nofollow`）。
+
+> **已有 Umami 的服务器**：可使用 [`docker-compose.with-umami.yml`](./docker-compose.with-umami.yml) 复用现有 PostgreSQL 实例，无需多起一个数据库容器。
+
+---
+
+## 配置 Nginx 开启搜索 & AI 爬虫雷达
+
+在宿主机 Nginx 的 `http { ... }` 块中加入 [`deploy/nginx-indexradar.conf`](./deploy/nginx-indexradar.conf) 中的 TSV 日志格式：
+
+```nginx
+log_format indexradar_tsv '$time_iso8601\t$host\t$remote_addr\t$status\t'
+                          '$request_method\t$request_uri\t$request_time\t'
+                          '$http_referer\t$http_user_agent';
+
+access_log /var/log/nginx/indexradar.access.log indexradar_tsv;
+```
+
+在 `.env` 中设置 `HOST_NGINX_LOG_DIR=/var/log/nginx` 并重载 Nginx（`nginx -t && systemctl reload nginx`），IndexRadar 将每 60 秒自动增量解析最新爬虫日志。
+
+---
+
+## 接入 Google Search Console（支持国内服务器桥接）
+
+如果部署机器位于中国大陆无法直连 `googleapis.com`，除了在面板配置海外代理外，也可以在本机或 GitHub Actions 定时任务中运行内置桥接脚本 [`scripts/sync_gsc_local.py`](./scripts/sync_gsc_local.py)：
+
+```bash
+pip install google-auth requests httpx
+python scripts/sync_gsc_local.py \
+  --creds ./gsc-service-account.json \
+  --site sc-domain:example.com \
+  --hub https://radar.example.com \
+  --token <在控制台「搜索表现」页复制的 Ingest Token>
+```
+
+---
+
+## 开源协议
+
+基于 [MIT License](./LICENSE) 开源 © 2026 [nghqqa](https://github.com/nghqqa)

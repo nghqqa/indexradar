@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Syntax & import check
+        run: |
+          python -m compileall -q backend scripts
+          PYTHONPATH=backend python -c "import config, db, auditor, log_parser, umami_service, growth_service, search_console_service, main; print('All modules imported cleanly')"
+
+      - name: Validate docker-compose.yml
+        run: docker compose --env-file .env.example config -q

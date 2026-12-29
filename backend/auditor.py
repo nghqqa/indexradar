@@ -1,0 +1,569 @@
+import asyncio
+import datetime
+import json
+import logging
+import re
+import socket
+import ssl
+import time
+from typing import Any
+from urllib.parse import urlparse
+
+import httpx
+from bs4 import BeautifulSoup
+
+from config import AUDIT_TIMEOUT_SECONDS, KEY_AI_BOTS
+from db import get_seo_conn, to_json
+
+logger = logging.getLogger("seo_hub.auditor")
+
+BROWSER_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+
+
+def _check_ssl_cert(hostname: str) -> tuple[int | None, str | None]:
+    """同步检查目标主机 443 TLS 证书剩余天数与颁发者。"""
+    try:
+        ctx = ssl.create_default_context()
+        with socket.create_connection((hostname, 443), timeout=6) as sock:
+            with ctx.wrap_socket(sock, server_hostname=hostname) as ssock:
+                cert = ssock.getpeercert()
+                not_after = cert.get("notAfter")
+                issuer_parts = cert.get("issuer", ())
+                issuer = None
+                for part in issuer_parts:
+                    for k, v in part:
+                        if k in ("organizationName", "commonName"):
+                            issuer = v
+                            break
+                    if issuer:
+                        break
+                if not_after:
+                    expires = datetime.datetime.strptime(
+                        not_after, "%b %d %H:%M:%S %Y %Z"
+                    ).replace(tzinfo=datetime.timezone.utc)
+                    delta = expires - datetime.datetime.now(datetime.timezone.utc)
+                    return max(delta.days, -999), issuer
+    except Exception:
+        pass
+    return None, None
+
+
+def _parse_robots_ai_policy(robots_text: str) -> dict[str, Any]:
+    """解析 robots.txt，检测是否有 Sitemap 声明、是否屏蔽主流 AI 爬虫。"""
+    if not robots_text:
+        return {"present": False, "has_sitemap_ref": False, "blocked_ai_bots": [], "explicit_ai_allow": 0}
+
+    lines = [l.split("#", 1)[0].strip() for l in robots_text.splitlines()]
+    has_sitemap = any(l.lower().startswith("sitemap:") for l in lines)
+
+    current_agents: list[str] = []
+    rules: dict[str, list[tuple[str, str]]] = {}
+    for line in lines:
+        if not line or ":" not in line:
+            continue
+        key, val = [x.strip() for x in line.split(":", 1)]
+        kl = key.lower()
+        if kl == "user-agent":
+            if current_agents and any(a in rules and rules[a] for a in current_agents):
+                current_agents = [val.lower()]
+            else:
+                current_agents.append(val.lower())
+            rules.setdefault(val.lower(), [])
+        elif kl in ("allow", "disallow") and current_agents:
+            for ag in current_agents:
+                rules.setdefault(ag, []).append((kl, val))
+
+    blocked: list[str] = []
+    explicit_allow = 0
+    for bot in KEY_AI_BOTS:
+        bl = bot.lower()
+        bot_rules = rules.get(bl)
+        if bot_rules is not None:
+            if any(k == "disallow" and v == "/" for k, v in bot_rules) and not any(
+                k == "allow" and v == "/" for k, v in bot_rules
+            ):
+                blocked.append(bot)
+            elif any(k == "allow" and v == "/" for k, v in bot_rules):
+                explicit_allow += 1
+        else:
+            # fallback wildcard
+            star_rules = rules.get("*", [])
+            if any(k == "disallow" and v == "/" for k, v in star_rules) and not any(
+                k == "allow" and v == "/" for k, v in star_rules
+            ):
+                blocked.append(bot)
+
+    return {
+        "present": True,
+        "has_sitemap_ref": has_sitemap,
+        "blocked_ai_bots": blocked,
+        "explicit_ai_allow": explicit_allow,
+    }
+
+
+def _extract_sitemap_count(xml_text: str) -> tuple[int, bool]:
+    """统计 sitemap 中的 <loc> 数量，并检查是否包含 xhtml:link hreflang。"""
+    if not xml_text:
+        return 0, False
+    locs = re.findall(r"<loc>\s*([^<]+?)\s*</loc>", xml_text, re.I)
+    has_xhtml = "xhtml:link" in xml_text or "hreflang=" in xml_text
+    return len(locs), has_xhtml
+
+
+async def _fetch(client: httpx.AsyncClient, url: str, extra_headers: dict | None = None):
+    headers = {"User-Agent": BROWSER_UA, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"}
+    if extra_headers:
+        headers.update(extra_headers)
+    t0 = time.perf_counter()
+    try:
+        resp = await client.get(url, headers=headers, follow_redirects=True)
+        ms = int((time.perf_counter() - t0) * 1000)
+        return resp, ms, None
+    except Exception as exc:
+        ms = int((time.perf_counter() - t0) * 1000)
+        return None, ms, str(exc)
+
+
+async def audit_single_site(site: dict[str, Any]) -> dict[str, Any]:
+    """对单个站点执行健康 + SEO + GEO 14 项深度体检并入库。"""
+    domain = site["domain"].strip().lower()
+    base_url = f"https://{domain}"
+    timeout = httpx.Timeout(AUDIT_TIMEOUT_SECONDS, connect=6.0)
+
+    ssl_days, ssl_issuer = await asyncio.to_thread(_check_ssl_cert, domain)
+
+    async with httpx.AsyncClient(timeout=timeout, verify=False) as client:
+        # 并发请求首页、robots.txt、sitemap.xml、llms.txt、llms-full.txt、Markdown 协商
+        home_task = _fetch(client, base_url + "/")
+        robots_task = _fetch(client, base_url + "/robots.txt")
+        sitemap_task = _fetch(client, base_url + "/sitemap.xml")
+        llms_task = _fetch(client, base_url + "/llms.txt")
+        llms_full_task = _fetch(client, base_url + "/llms-full.txt")
+        md_task = _fetch(client, base_url + "/", {"Accept": "text/markdown, text/plain;q=0.8"})
+
+        (
+            (home_resp, home_ms, home_err),
+            (robots_resp, _, _),
+            (sitemap_resp, _, _),
+            (llms_resp, _, _),
+            (llms_full_resp, _, _),
+            (md_resp, _, _),
+        ) = await asyncio.gather(
+            home_task, robots_task, sitemap_task, llms_task, llms_full_task, md_task
+        )
+
+        # 若 /sitemap.xml 404，尝试 Astro/WordPress 常见的 /sitemap-index.xml
+        sitemap_alt_used = False
+        if not sitemap_resp or sitemap_resp.status_code != 200:
+            alt_resp, _, _ = await _fetch(client, base_url + "/sitemap-index.xml")
+            if alt_resp and alt_resp.status_code == 200:
+                sitemap_resp = alt_resp
+                sitemap_alt_used = True
+
+    http_status = home_resp.status_code if home_resp is not None else None
+    final_url = str(home_resp.url) if home_resp is not None else base_url
+    html_text = home_resp.text[:350000] if (home_resp is not None and http_status == 200) else ""
+
+    title = ""
+    description = ""
+    canonical = ""
+    html_lang = ""
+    hreflangs: list[str] = []
+    og_tags: dict[str, str] = {}
+    twitter_card = ""
+    json_ld_types: list[str] = []
+    h1_list: list[str] = []
+    visible_text_len = 0
+    has_umami_script = False
+
+    if html_text:
+        soup = BeautifulSoup(html_text, "lxml")
+        html_el = soup.find("html")
+        if html_el and html_el.get("lang"):
+            html_lang = str(html_el.get("lang")).strip()
+        if soup.title and soup.title.string:
+            title = re.sub(r"\s+", " ", soup.title.string).strip()
+
+        for meta in soup.find_all("meta"):
+            name = (meta.get("name") or "").lower().strip()
+            prop = (meta.get("property") or "").lower().strip()
+            content = (meta.get("content") or "").strip()
+            if name == "description" and content:
+                description = content
+            elif name == "twitter:card" and content:
+                twitter_card = content
+            elif prop.startswith("og:") and content:
+                og_tags[prop] = content[:180]
+
+        for link in soup.find_all("link"):
+            rels = [r.lower() for r in (link.get("rel") or [])]
+            if "canonical" in rels and link.get("href"):
+                canonical = str(link.get("href")).strip()
+            if "alternate" in rels and link.get("hreflang"):
+                hreflangs.append(str(link.get("hreflang")).strip())
+
+        for script in soup.find_all("script", attrs={"type": "application/ld+json"}):
+            raw = (script.string or script.get_text() or "").strip()
+            if not raw:
+                continue
+            try:
+                parsed = json.loads(raw)
+                items = parsed.get("@graph", [parsed]) if isinstance(parsed, dict) else (parsed if isinstance(parsed, list) else [])
+                for it in items:
+                    if isinstance(it, dict) and it.get("@type"):
+                        t = it["@type"]
+                        if isinstance(t, list):
+                            json_ld_types.extend([str(x) for x in t])
+                        else:
+                            json_ld_types.append(str(t))
+            except Exception:
+                json_ld_types.append("InvalidJSON-LD")
+
+        h1_list = [re.sub(r"\s+", " ", h.get_text()).strip()[:100] for h in soup.find_all("h1") if h.get_text().strip()]
+        has_umami_script = ("data-website-id" in html_text) or ("umami" in html_text.lower() and "<script" in html_text.lower())
+
+        # 提取纯文本字数（衡量 SSR/预渲染内容厚度，识别空壳 SPA）
+        for tag in soup(["script", "style", "noscript", "svg"]):
+            tag.decompose()
+        visible_text = re.sub(r"\s+", " ", soup.get_text(" ")).strip()
+        visible_text_len = len(visible_text)
+
+    # robots.txt 分析
+    has_robots = bool(robots_resp is not None and robots_resp.status_code == 200 and len(robots_resp.text.strip()) > 0)
+    robots_info = _parse_robots_ai_policy(robots_resp.text if has_robots else "")
+
+    # sitemap.xml 分析
+    has_sitemap = bool(
+        sitemap_resp is not None
+        and sitemap_resp.status_code == 200
+        and ("<urlset" in sitemap_resp.text or "<sitemapindex" in sitemap_resp.text)
+    )
+    sitemap_urls, sitemap_has_hreflang = _extract_sitemap_count(sitemap_resp.text if has_sitemap else "")
+
+    # llms.txt & llms-full.txt 分析
+    has_llms = bool(
+        llms_resp is not None
+        and llms_resp.status_code == 200
+        and len(llms_resp.text.strip()) >= 80
+        and "<html" not in llms_resp.text[:300].lower()
+    )
+    has_llms_full = bool(
+        llms_full_resp is not None
+        and llms_full_resp.status_code == 200
+        and len(llms_full_resp.text.strip()) >= 120
+        and "<html" not in llms_full_resp.text[:300].lower()
+    )
+
+    # Accept: text/markdown 协商检查
+    md_ct = (md_resp.headers.get("content-type", "") if md_resp is not None else "").lower()
+    supports_markdown = bool(md_resp is not None and md_resp.status_code == 200 and "text/markdown" in md_ct)
+
+    # ==========================================================
+    # 评分模型：SEO 50 分 + GEO 50 分 = 100 分
+    # ==========================================================
+    seo_score = 0
+    geo_score = 0
+    issues: list[dict[str, str]] = []
+
+    if http_status != 200:
+        issues.append({
+            "priority": "P0",
+            "category": "availability",
+            "title": f"首页不可达或被拦截（HTTP {http_status or 'ERR'}）",
+            "detail": home_err or "请检查 Nginx/上游服务状态或边缘 WAF 限流规则（429/403 会直接阻断所有搜索与 AI 爬虫）。",
+        })
+    else:
+        # --- SEO (50 分) ---
+        # 1. Title & Description (10)
+        if title and 8 <= len(title) <= 80:
+            seo_score += 5
+        elif title:
+            seo_score += 3
+            issues.append({"priority": "P2", "category": "seo", "title": "Title 长度欠佳", "detail": f"当前 {len(title)} 字符，建议控制在 15–65 字符并突出核心关键词。"})
+        else:
+            issues.append({"priority": "P0", "category": "seo", "title": "缺失 <title> 标签", "detail": "补充包含核心搜索意图词与品牌名的标题。"})
+
+        if description and len(description) >= 35:
+            seo_score += 5
+        else:
+            issues.append({"priority": "P0", "category": "seo", "title": "缺失或过短的 Meta Description", "detail": "补充 80–160 字符的高转化摘要，直接影响搜索结果点击率（CTR）。"})
+
+        # 2. Canonical + H1 语义结构 (8)
+        if canonical:
+            seo_score += 5
+        else:
+            issues.append({"priority": "P1", "category": "seo", "title": "缺失 Canonical 规范链接", "detail": "添加 <link rel=\"canonical\" href=\"...\"> 防止权重分散。"})
+        if len(h1_list) == 1:
+            seo_score += 3
+        elif len(h1_list) > 1:
+            seo_score += 1
+            issues.append({"priority": "P2", "category": "seo", "title": f"页面存在 {len(h1_list)} 个 H1", "detail": "建议每页保留 1 个核心 H1 标题，清晰传达页面主题。"})
+        else:
+            issues.append({"priority": "P1", "category": "seo", "title": "页面缺失 H1 主标题", "detail": "在首屏补充 1 个包含主关键词的 H1 标题。"})
+
+        # 3. Open Graph & Twitter Card (7)
+        if len(og_tags) >= 4 and ("og:image" in og_tags):
+            seo_score += 7
+        elif len(og_tags) >= 2:
+            seo_score += 4
+            issues.append({"priority": "P2", "category": "seo", "title": "社交分享元数据不完整", "detail": "补齐 og:title / og:description / og:image / twitter:card，提升社交和 AI 卡片展现。"})
+        else:
+            issues.append({"priority": "P1", "category": "seo", "title": "缺失 Open Graph 元数据", "detail": "添加完整 OG 与 Twitter Card 标签及 1200×630 封面图。"})
+
+        # 4. Sitemap 覆盖度 (10)
+        if has_sitemap and sitemap_urls >= 10:
+            seo_score += 10
+        elif has_sitemap and sitemap_urls >= 1:
+            seo_score += 6
+            issues.append({
+                "priority": "P1",
+                "category": "seo",
+                "title": f"Sitemap 页面矩阵单薄（仅 {sitemap_urls} 个 URL）",
+                "detail": "参考标杆站构建场景页、功能长尾页或竞品对比页（Programmatic SEO）扩大搜索词覆盖面。",
+            })
+        else:
+            issues.append({
+                "priority": "P0",
+                "category": "seo",
+                "title": "缺失标准 /sitemap.xml",
+                "detail": "生成并暴露 /sitemap.xml（包含 lastmod 与全部公开路由），并在 robots.txt 中声明。",
+            })
+        if sitemap_alt_used:
+            issues.append({
+                "priority": "P2",
+                "category": "seo",
+                "title": "Sitemap 仅在 /sitemap-index.xml，/sitemap.xml 为 404",
+                "detail": "建议在 Nginx 增加 /sitemap.xml 到 /sitemap-index.xml 的 301 或静态映射，兼容所有爬虫默认路径。",
+            })
+
+        # 5. 国际化 hreflang (8)
+        if len(hreflangs) >= 2:
+            seo_score += 8
+        elif site.get("region_focus") == "cn":
+            # 纯国内产品不扣满，给基础分 4
+            seo_score += 4
+        else:
+            issues.append({
+                "priority": "P1",
+                "category": "seo",
+                "title": "缺少多语言 hreflang 全球化矩阵",
+                "detail": "面向海外引流时，补充至少 en / zh-CN + x-default 独立语言路径与 hreflang 互指。",
+            })
+
+        # 6. 性能与 HTTPS 安全 (7)
+        if home_ms <= 800:
+            seo_score += 4
+        elif home_ms <= 1800:
+            seo_score += 2
+            issues.append({"priority": "P2", "category": "perf", "title": f"首屏 TTFB 偏慢（{home_ms}ms）", "detail": "建议开启静态缓存、Brotli/Gzip 或海外 CDN 边缘缓存，将 TTFB 压至 500ms 以内。"})
+        else:
+            issues.append({"priority": "P1", "category": "perf", "title": f"首屏 TTFB 过慢（{home_ms}ms）", "detail": "高延迟会直接降低 Googlebot 抓取配额和海外转化率。"})
+        if ssl_days is not None and ssl_days > 14:
+            seo_score += 3
+        elif ssl_days is not None:
+            issues.append({"priority": "P0", "category": "security", "title": f"SSL 证书即将过期（剩余 {ssl_days} 天）", "detail": "立即检查 certbot / acme.sh 自动续期任务。"})
+
+        # --- GEO (50 分，面向 AI 搜索与大模型引用优化) ---
+        # 1. robots.txt AI 爬虫策略 (12)
+        if has_robots and not robots_info["blocked_ai_bots"]:
+            if robots_info["explicit_ai_allow"] >= 3:
+                geo_score += 12
+            else:
+                geo_score += 8
+                issues.append({
+                    "priority": "P2",
+                    "category": "geo",
+                    "title": "robots.txt 未显式声明 AI 爬虫放行策略",
+                    "detail": "建议在 robots.txt 顶部显式声明放行 OAI-SearchBot / GPTBot / PerplexityBot / ClaudeBot 并附 llms.txt 入口。",
+                })
+        elif has_robots and robots_info["blocked_ai_bots"]:
+            geo_score += 2
+            issues.append({
+                "priority": "P0",
+                "category": "geo",
+                "title": f"robots.txt 屏蔽了 AI 爬虫：{', '.join(robots_info['blocked_ai_bots'])}",
+                "detail": "屏蔽会导致 ChatGPT Search / Perplexity / Claude 无法收录和引用站点内容。",
+            })
+        else:
+            issues.append({"priority": "P0", "category": "geo", "title": "缺失 /robots.txt", "detail": "添加标准 robots.txt，声明 Sitemap 并明确放行主流搜索与 AI 爬虫。"})
+
+        # 2. llms.txt & llms-full.txt (14)
+        if has_llms:
+            geo_score += 10
+        else:
+            issues.append({
+                "priority": "P0",
+                "category": "geo",
+                "title": "缺失 /llms.txt（AI 摘要知识清单）",
+                "detail": "补充结构化 /llms.txt，用清晰事实语言介绍产品定位、核心功能、适用场景与核心页面链接。",
+            })
+        if has_llms_full:
+            geo_score += 4
+        else:
+            issues.append({
+                "priority": "P2",
+                "category": "geo",
+                "title": "可补充 /llms-full.txt 完整事实知识包",
+                "detail": "汇总详细 FAQ、参数对比与使用案例，大幅提升大模型直接引用准确率。",
+            })
+
+        # 3. 结构化数据 JSON-LD (10)
+        valid_ld = [t for t in json_ld_types if t != "InvalidJSON-LD"]
+        if len(valid_ld) >= 2:
+            geo_score += 10
+        elif len(valid_ld) == 1:
+            geo_score += 7
+            issues.append({
+                "priority": "P2",
+                "category": "geo",
+                "title": f"JSON-LD 较单一（仅 {valid_ld[0]}）",
+                "detail": "建议采用 @graph 组合 Organization + SoftwareApplication/WebSite + FAQPage 结构化数据。",
+            })
+        else:
+            issues.append({
+                "priority": "P0",
+                "category": "geo",
+                "title": "缺失 JSON-LD 结构化数据",
+                "detail": "添加 Schema.org JSON-LD（SoftwareApplication / Organization / FAQPage），帮助搜索引擎与 AI 精准理解实体关系。",
+            })
+
+        # 4. 首屏静态可读正文厚度（反空壳 SPA）(10)
+        if visible_text_len >= 1200:
+            geo_score += 10
+        elif visible_text_len >= 600:
+            geo_score += 6
+            issues.append({
+                "priority": "P1",
+                "category": "geo",
+                "title": f"首屏静态正文偏薄（{visible_text_len} 字符）",
+                "detail": "AI 爬虫通常不执行复杂 JS，建议预渲染核心卖点、对比表与 FAQ 到初始 HTML 中（目标 ≥1500 字符）。",
+            })
+        else:
+            geo_score += 2
+            issues.append({
+                "priority": "P0",
+                "category": "geo",
+                "title": f"首屏静态正文严重不足（仅 {visible_text_len} 字符，疑似纯 CSR/SPA）",
+                "detail": "大部分 AI 抓取器与部分国内爬虫无法获取客户端渲染文本，请做 SSG/SSR 预渲染或首屏语义 HTML 注入。",
+            })
+
+        # 5. Accept: text/markdown 边缘协商 (4)
+        if supports_markdown:
+            geo_score += 4
+        else:
+            issues.append({
+                "priority": "P2",
+                "category": "geo",
+                "title": "尚未支持 Accept: text/markdown 内容协商",
+                "detail": "参考标杆站，可在 Nginx / Edge 层为携带 Accept: text/markdown 的 Agent 请求直接返回精简 Markdown。",
+            })
+
+    overall_score = min(100, seo_score + geo_score)
+    priority_order = {"P0": 0, "P1": 1, "P2": 2}
+    issues.sort(key=lambda x: priority_order.get(x["priority"], 9))
+
+    checks_payload = {
+        "title": title,
+        "description": description,
+        "canonical": canonical,
+        "html_lang": html_lang,
+        "h1_list": h1_list[:3],
+        "hreflangs": hreflangs,
+        "og_count": len(og_tags),
+        "og_image": og_tags.get("og:image", ""),
+        "twitter_card": twitter_card,
+        "json_ld_types": list(dict.fromkeys(json_ld_types)),
+        "has_umami": has_umami_script,
+        "robots": robots_info,
+        "sitemap_alt_used": sitemap_alt_used,
+        "sitemap_has_hreflang": sitemap_has_hreflang,
+        "server_header": home_resp.headers.get("server", "") if home_resp is not None else "",
+    }
+
+    with get_seo_conn() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO site_audits (
+                site_id, domain, http_status, final_url, ttfb_ms, ssl_days_left, ssl_issuer,
+                overall_score, seo_score, geo_score, text_length, sitemap_urls, hreflang_count,
+                has_robots, has_sitemap, has_llms, has_llms_full, supports_markdown,
+                checks, issues, error_message
+            ) VALUES (
+                %s, %s, %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s,
+                %s::jsonb, %s::jsonb, %s
+            )
+            RETURNING id, checked_at
+            """,
+            (
+                site["id"], domain, http_status, final_url, home_ms, ssl_days, ssl_issuer,
+                overall_score, seo_score, geo_score, visible_text_len, sitemap_urls, len(hreflangs),
+                has_robots, has_sitemap, has_llms, has_llms_full, supports_markdown,
+                to_json(checks_payload), to_json(issues), home_err,
+            ),
+        ).fetchone()
+
+    return {
+        "audit_id": row["id"],
+        "checked_at": row["checked_at"].isoformat(),
+        "domain": domain,
+        "http_status": http_status,
+        "overall_score": overall_score,
+        "seo_score": seo_score,
+        "geo_score": geo_score,
+        "issues_count": len(issues),
+    }
+
+
+async def audit_all_sites() -> list[dict[str, Any]]:
+    with get_seo_conn() as conn:
+        sites = conn.execute(
+            "SELECT * FROM managed_sites WHERE enabled = TRUE ORDER BY site_type DESC, id ASC"
+        ).fetchall()
+    if not sites:
+        return []
+    # 控制并发度为 4，防止 2G 服务器瞬时内存与网络抖动
+    sem = asyncio.Semaphore(4)
+
+    async def _run(s):
+        async with sem:
+            try:
+                return await audit_single_site(s)
+            except Exception as exc:
+                logger.exception("Audit failed for %s: %s", s["domain"], exc)
+                return {"domain": s["domain"], "error": str(exc)}
+
+    results = await asyncio.gather(*[_run(s) for s in sites])
+    # 清理超过 90 天的历史审计快照，控制数据库体积
+    with get_seo_conn() as conn:
+        conn.execute("DELETE FROM site_audits WHERE checked_at < NOW() - INTERVAL '90 days'")
+    return list(results)
+
+
+async def fetch_site_asset(domain: str, asset_type: str) -> dict[str, Any]:
+    """实时拉取站点的 robots.txt / sitemap.xml / llms.txt / llms-full.txt 供后台检视。"""
+    allowed = {
+        "robots": "/robots.txt",
+        "sitemap": "/sitemap.xml",
+        "llms": "/llms.txt",
+        "llms-full": "/llms-full.txt",
+    }
+    if asset_type not in allowed:
+        raise ValueError("Unsupported asset type")
+    url = f"https://{domain}{allowed[asset_type]}"
+    timeout = httpx.Timeout(AUDIT_TIMEOUT_SECONDS, connect=6.0)
+    async with httpx.AsyncClient(timeout=timeout, verify=False) as client:
+        resp, ms, err = await _fetch(client, url)
+    if resp is None:
+        return {"url": url, "status": None, "ms": ms, "error": err, "content": ""}
+    return {
+        "url": str(resp.url),
+        "status": resp.status_code,
+        "ms": ms,
+        "content_type": resp.headers.get("content-type", ""),
+        "content": resp.text[:40000],
+    }
