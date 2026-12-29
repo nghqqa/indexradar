@@ -2,11 +2,27 @@
 
 **Self-hosted multi-site SEO & GEO (AI Search) observability, crawler radar, and indexing console — built to run on a 1–2 GB RAM VPS (~55 MiB container footprint).**
 
-[English](./README.md) | [简体中文](./README_CN.md)
+[Website](https://nghqqa.github.io/indexradar/) · [English](./README.md) · [简体中文](./README_CN.md) · [中文官网](https://nghqqa.github.io/indexradar/zh/)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f172a.svg)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2563eb.svg)](https://www.python.org/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Compose-0ea5e9.svg)](./docker-compose.yml)
+
+![IndexRadar Overview Dashboard](./docs/screenshots/overview.png)
+
+---
+
+## Screenshots
+
+| 14-Point SEO & GEO Audit Matrix | Search & AI Bot Radar |
+| :---: | :---: |
+| ![SEO & GEO Audit Matrix](./docs/screenshots/audits.png) | ![Search & AI Bot Radar](./docs/screenshots/bots.png) |
+
+| Official Google Search Console & Bing Webmaster Analytics |
+| :---: |
+| ![GSC & Bing Search Performance](./docs/screenshots/search-console.png) |
+
+*(All screenshots above use sanitized demo data.)*
 
 ---
 

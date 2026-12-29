@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>14-Point SEO &amp; GEO Audit Checklist (llms.txt, AI Bots, JSON-LD) — IndexRadar</title>
+  <meta name="description" content="Complete 100-point technical SEO (50) and GEO / AI search readiness (50) audit checklist covering SSR text thickness, canonical, hreflang, robots.txt AI crawler policies, sitemap.xml, llms.txt, and llms-full.txt." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://nghqqa.github.io/indexradar/guides/geo-audit-checklist/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="14-Point SEO &amp; GEO Audit Checklist — IndexRadar" />
+  <meta property="og:description" content="How IndexRadar scores websites 0–100 across classic SEO and AI answer engine (GEO) signals." />
+  <meta property="og:url" content="https://nghqqa.github.io/indexradar/guides/geo-audit-checklist/" />
+  <meta property="og:image" content="https://nghqqa.github.io/indexradar/assets/screenshots/audits.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%230071e3' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%231d1d1f' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%230071e3'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../../assets/site.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": "The 14-Point SEO & GEO Audit Checklist for Search and AI Crawlers",
+        "description": "Exact scoring rubric used by IndexRadar to audit technical SEO and Generative Engine Optimization readiness across multi-site fleets.",
+        "datePublished": "2026-12-29",
+        "dateModified": "2026-12-29",
+        "author": {"@type": "Organization", "name": "IndexRadar"},
+        "mainEntityOfPage": "https://nghqqa.github.io/indexradar/guides/geo-audit-checklist/"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {"@type": "ListItem", "position": 1, "name": "IndexRadar", "item": "https://nghqqa.github.io/indexradar/"},
+          {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://nghqqa.github.io/indexradar/#guides"},
+          {"@type": "ListItem", "position": 3, "name": "14-Point SEO & GEO Audit Checklist", "item": "https://nghqqa.github.io/indexradar/guides/geo-audit-checklist/"}
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <nav class="gnav" aria-label="Main Navigation">
+    <div class="gnav-in">
+      <a class="brand" href="../../">IndexRadar</a>
+      <div class="gnav-links">
+        <a href="../../#capabilities">Capabilities</a>
+        <a href="../../#preview">Console</a>
+        <a href="../../#guides">Guides</a>
+      </div>
+      <div class="gnav-act">
+        <a class="nav-lang" href="../../zh/">简体中文</a>
+        <a class="nav-pill" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <header class="article-hero sec-gray">
+      <div class="wrap">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="../../">IndexRadar</a> <span>/</span> <a href="../../#guides">Guides</a> <span>/</span> <span>14-Point SEO &amp; GEO Checklist</span>
+        </nav>
+        <h1 class="h-sec">The 14-Point SEO &amp; GEO Audit Checklist</h1>
+        <p class="sub" style="margin-top:14px">How to score 95–100/100 across both traditional search engines (Google, Bing, Baidu) and AI answer engines (ChatGPT Search, Perplexity, Claude, DeepSeek).</p>
+      </div>
+    </header>
+
+    <section class="sec sec-white">
+      <div class="wrap article-body">
+        <h2>Why Classic SEO Audits Are No Longer Enough</h2>
+        <p>Many modern landing pages ship as client-side JavaScript bundles that return empty <code>&lt;div id="root"&gt;</code> shells to non-JS fetchers, accidentally block <code>OAI-SearchBot</code> in <code>robots.txt</code>, or lack machine-readable summaries like <code>llms.txt</code>. IndexRadar splits its 100-point rubric evenly: <strong>50 points for technical SEO</strong> and <strong>50 points for GEO (AI Search readiness)</strong>.</p>
+
+        <h2>Part 1: Technical SEO (50 Points)</h2>
+        <ul>
+          <li><strong>HTTPS, TLS Expiry &amp; TTFB:</strong> Valid TLS certificate with &gt;14 days remaining and responsive HTTP 200 status.</li>
+          <li><strong>SSR Visible Text Density:</strong> Raw HTML without JavaScript execution should contain at least 600 characters of substantive visible text so lightweight crawlers index your core value proposition immediately.</li>
+          <li><strong>Title &amp; Meta Description:</strong> Descriptive <code>&lt;title&gt;</code> (15–70 chars) and <code>&lt;meta name="description"&gt;</code> (50–160 chars) tailored to target search intent.</li>
+          <li><strong>Canonical &amp; Single H1:</strong> Exactly one clear <code>&lt;h1&gt;</code> plus a self-referencing <code>&lt;link rel="canonical"&gt;</code> to prevent duplicate indexing.</li>
+          <li><strong>Open Graph &amp; Social Cards:</strong> Complete <code>og:title</code>, <code>og:description</code>, <code>og:image</code>, and Twitter card metadata.</li>
+          <li><strong>Bilingual / Global <code>hreflang</code>:</strong> Bidirectional <code>hreflang</code> links (<code>en</code>, <code>zh-CN</code>, <code>x-default</code>) for global products targeting multiple locales.</li>
+          <li><strong><code>robots.txt</code> &amp; <code>sitemap.xml</code>:</strong> Valid XML sitemap with clean canonical URLs referenced from <code>robots.txt</code>.</li>
+        </ul>
+
+        <h2>Part 2: GEO / AI Search Readiness (50 Points)</h2>
+        <ul>
+          <li><strong>Explicit AI Bot Policy:</strong> Verify <code>robots.txt</code> does not disallow <code>OAI-SearchBot</code>, <code>GPTBot</code>, <code>PerplexityBot</code>, <code>ClaudeBot</code>, <code>Claude-SearchBot</code>, or <code>Google-Extended</code>.</li>
+          <li><strong>Rich JSON-LD Entity Graph:</strong> Include <code>SoftwareApplication</code>, <code>Organization</code>, <code>FAQPage</code>, or <code>TechArticle</code> JSON-LD blocks so retrieval pipelines extract verified facts without hallucination.</li>
+          <li><strong><code>/llms.txt</code> Summary Index:</strong> Concise Markdown directory of your key pages, pricing/license facts, and documentation entry points (&ge;80 chars, never an SPA HTML fallback).</li>
+          <li><strong><code>/llms-full.txt</code> Deep Knowledge File:</strong> Consolidated plain-text technical specification (&ge;120 chars) enabling one-shot context ingestion by LLMs and coding agents.</li>
+          <li><strong><code>Accept: text/markdown</code> Negotiation (Bonus):</strong> For non-CDN origin servers, optionally serve clean Markdown when clients explicitly send <code>Accept: text/markdown</code>. (Avoid rewriting <code>/</code> behind CDNs that do not vary cache by <code>Accept</code>.)</li>
+        </ul>
+
+        <h2>Automate This Audit Across All Your Domains</h2>
+        <p>Deploy <a href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">IndexRadar</a> with Docker Compose to run this 14-point audit hourly across your owned sites and external reference benchmarks.</p>
+        <p style="margin-top:28px"><a class="btn btn-primary" href="../../#quickstart">Deploy IndexRadar in 1 Minute</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="sec-black site-footer">
+    <div class="wrap footer-meta">
+      <span>&copy; 2026 IndexRadar &middot; MIT License</span>
+      <div class="footer-links">
+        <a href="../../">Home</a>
+        <a href="../nginx-ai-bot-radar/">Nginx Bot Radar Guide</a>
+        <a href="../gsc-bridge-self-hosted/">GSC Bridge Guide</a>
+        <a href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

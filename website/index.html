@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IndexRadar — Self-Hosted SEO &amp; GEO Observatory &amp; AI Crawler Radar</title>
+  <meta name="description" content="Open-source, self-hosted multi-site SEO &amp; GEO (AI Search) monitoring console. Audit 14 SEO/GEO signals including llms.txt, track OAI-SearchBot &amp; Googlebot via Nginx logs, sync Google Search Console &amp; Bing Webmaster APIs, and push IndexNow &amp; Baidu URLs in ~55 MiB RAM." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://nghqqa.github.io/indexradar/" />
+  <link rel="alternate" hreflang="en" href="https://nghqqa.github.io/indexradar/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://nghqqa.github.io/indexradar/zh/" />
+  <link rel="alternate" hreflang="x-default" href="https://nghqqa.github.io/indexradar/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="IndexRadar" />
+  <meta property="og:title" content="IndexRadar — Self-Hosted SEO &amp; GEO Observatory" />
+  <meta property="og:description" content="14-point SEO/GEO auditor, Nginx AI crawler radar, official GSC &amp; Bing analytics, and IndexNow/Baidu push engine in one ~55 MiB Docker container." />
+  <meta property="og:url" content="https://nghqqa.github.io/indexradar/" />
+  <meta property="og:image" content="https://nghqqa.github.io/indexradar/assets/screenshots/overview.png" />
+  <meta property="og:image:width" content="2880" />
+  <meta property="og:image:height" content="1800" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="IndexRadar — Self-Hosted SEO &amp; GEO Observatory" />
+  <meta name="twitter:description" content="Monitor Googlebot, Bingbot, OAI-SearchBot, PerplexityBot, llms.txt, GSC &amp; Bing Search Console in ~55 MiB RAM." />
+  <meta name="twitter:image" content="https://nghqqa.github.io/indexradar/assets/screenshots/overview.png" />
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%230071e3' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%231d1d1f' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%230071e3'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./assets/site.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "IndexRadar",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Linux, Docker, macOS, Windows",
+        "softwareVersion": "1.0.0",
+        "license": "https://opensource.org/licenses/MIT",
+        "url": "https://nghqqa.github.io/indexradar/",
+        "codeRepository": "https://github.com/nghqqa/indexradar",
+        "description": "Self-hosted multi-site SEO & GEO (Generative Engine Optimization) observatory, Nginx AI & search crawler radar, Google Search Console & Bing Webmaster API analytics, and IndexNow/Baidu push console running in ~55 MiB RAM.",
+        "screenshot": "https://nghqqa.github.io/indexradar/assets/screenshots/overview.png",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "featureList": [
+          "14-point automated SEO & GEO audit (robots.txt AI policy, sitemap.xml, llms.txt, llms-full.txt, JSON-LD, hreflang)",
+          "Zero-overhead incremental Nginx log parser tracking 30+ AI crawlers and search engine bots",
+          "Official Google Search Console & Bing Webmaster API dashboard with CTR Opportunity Radar",
+          "Built-in GSC Bridge Script for servers in regions that cannot directly reach googleapis.com",
+          "Scheduled IndexNow & Baidu Push API with cursor-based daily quota rotation",
+          "RAG-GEO citation visibility probing via Bing Web + OpenAI-compatible LLMs"
+        ]
+      },
+      {
+        "@type": "Organization",
+        "name": "IndexRadar Open Source",
+        "url": "https://nghqqa.github.io/indexradar/",
+        "sameAs": [
+          "https://github.com/nghqqa/indexradar"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is the difference between SEO and GEO monitoring in IndexRadar?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "SEO focuses on classic search engine crawlability and ranking signals (SSR text density, canonical, Open Graph, hreflang, sitemap.xml, and GSC/Bing clicks). GEO (Generative Engine Optimization) audits AI answer engine readiness—including llms.txt, llms-full.txt, JSON-LD structured entities, robots.txt policies for OAI-SearchBot/GPTBot/PerplexityBot/ClaudeBot, AI crawler log hits, and live LLM citation probing."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How much server memory does IndexRadar require?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The FastAPI application container runs at roughly 55 MiB RSS with a default 128m memory limit, making it suitable for 1-2 GB RAM VPS instances alongside bundled PostgreSQL 16 Alpine."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does IndexRadar require Umami to run?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Umami integration is strictly optional. Leave UMAMI_DB_URL blank to run IndexRadar completely standalone. If you already self-host Umami, connecting it read-only unlocks global vs. regional visitor splits and AI referral attribution (ChatGPT, Perplexity, Claude, DeepSeek, Kimi)."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does Google Search Console sync work if my VPS cannot directly reach googleapis.com?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "IndexRadar includes scripts/sync_gsc_local.py so you can fetch 90-day GSC daily trends, queries, pages, and sitemap health from your local machine or a free GitHub Actions schedule and push them securely to your IndexRadar instance via an ingest token."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <nav class="gnav" aria-label="Main Navigation">
+    <div class="gnav-in">
+      <a class="brand" href="./">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="4.5" />
+          <path d="M12 12l6.2-6.2" stroke-linecap="round" />
+        </svg>
+        <span>IndexRadar</span>
+      </a>
+      <div class="gnav-links">
+        <a href="#capabilities">Capabilities</a>
+        <a href="#preview">Console</a>
+        <a href="#quickstart">Quick Start</a>
+        <a href="#guides">Guides</a>
+        <a href="#faq">FAQ</a>
+      </div>
+      <div class="gnav-act">
+        <a class="nav-lang" href="./zh/" hreflang="zh-CN">简体中文</a>
+        <a class="nav-pill" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.04c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5.99.11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.34-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.17 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.17.77.84 1.24 1.91 1.24 3.22 0 4.6-2.81 5.62-5.49 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.82.58A12 12 0 0 0 12 .5Z"/></svg>
+          <span>GitHub</span>
+        </a>
+        <button id="menu-btn" class="menu-btn" aria-label="Toggle Menu" aria-expanded="false">
+          <span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div id="mobile-drawer" class="mobile-drawer" hidden>
+    <a href="#capabilities">Capabilities</a>
+    <a href="#preview">Console Preview</a>
+    <a href="#quickstart">Quick Start</a>
+    <a href="#guides">Guides</a>
+    <a href="#faq">FAQ</a>
+    <a href="./zh/">简体中文</a>
+    <a href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub Repository</a>
+  </div>
+
+  <main id="main">
+    <!-- 1. Hero (Black) -->
+    <section class="hero sec-black glow-host">
+      <div class="wrap">
+        <h1 class="h-hero">See how search engines and AI crawl your sites.</h1>
+        <p class="sub">An open-source, self-hosted SEO &amp; GEO observatory. Audit 14 ranking &amp; AI-readiness signals, watch 30+ search &amp; LLM crawlers in real time, and unify Google Search Console, Bing Webmaster, IndexNow, and Baidu Push.</p>
+        <div class="hero-cta">
+          <a class="btn btn-lg btn-primary" href="#quickstart">Deploy in 1 Minute</a>
+          <a class="tlink" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">View on GitHub</a>
+        </div>
+        <div class="hero-facts num">
+          <span><i></i>~55 MiB RAM container</span>
+          <span><i></i>MIT Licensed &amp; Self-Hosted</span>
+          <span><i></i>GSC + Bing + IndexNow + Baidu</span>
+          <span><i></i>llms.txt &amp; AI Bot Radar</span>
+        </div>
+
+        <div class="hero-stage">
+          <div class="stage-chrome" aria-hidden="true">
+            <div class="stage-dots"><span></span><span></span><span></span></div>
+            <div class="stage-url">radar.example.com — Multi-Site SEO &amp; GEO Console</div>
+            <div style="width:40px"></div>
+          </div>
+          <img src="./assets/screenshots/overview.png" width="2880" height="1800" alt="IndexRadar multi-site SEO and GEO overview dashboard displaying fleet scores, traffic vs AI crawler trend chart, and per-domain health matrix" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Capabilities & Comparison (White) -->
+    <section id="capabilities" class="sec sec-white">
+      <div class="wrap">
+        <header class="sec-head">
+          <h2 class="h-sec"><span>Built for both SEO and GEO. </span><span class="t-soft">Traditional dashboards stop at blue links.</span></h2>
+        </header>
+
+        <div class="cap-grid">
+          <article class="panel-card">
+            <h3 class="h-card">Automated 14-Point Technical &amp; AI-Readiness Auditor</h3>
+            <p>Every hour, IndexRadar audits your owned fleet alongside external benchmark sites—scoring traditional SEO (50 pts) and Generative Engine Optimization (50 pts) in one transparent rubric.</p>
+            <ul class="cap-list">
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Detects empty SPA shells (&lt;600 visible chars), missing canonicals, broken JSON-LD, SSL expiry, and bilingual <code>hreflang</code> gaps.</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Validates <code>robots.txt</code> rules for <code>OAI-SearchBot</code>, <code>GPTBot</code>, <code>PerplexityBot</code>, <code>ClaudeBot</code>, plus <code>llms.txt</code> and <code>llms-full.txt</code> substance.</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Built-in live asset viewer and historical score charts to verify every deployment immediately.</span>
+              </li>
+            </ul>
+          </article>
+
+          <article class="panel-card">
+            <h3 class="h-card">Zero-Overhead Nginx Bot Radar &amp; Indexing Engine</h3>
+            <p>Standard analytics ignore bots. IndexRadar reads your Nginx access logs read-only by <code>inode</code> and byte offset—safe across <code>logrotate</code>—and pairs crawl telemetry with active URL submission.</p>
+            <ul class="cap-list">
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Separates AI crawlers, global search bots (Google, Bing, Yandex), and CN bots (Baidu, Bytespider) with 4xx/5xx error sampling.</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Scheduled IndexNow and quota-aware Baidu Push API rotation directly from your live sitemaps.</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Live Bing Web + RAG-grounded LLM citation probing (DeepSeek / OpenAI-compatible) split by Brand vs. Non-Brand intent.</span>
+              </li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="table-shell">
+          <table class="cmp-table">
+            <thead>
+              <tr>
+                <th>Dimension</th>
+                <th>IndexRadar (Self-Hosted)</th>
+                <th>Legacy SEO SaaS Suites</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Pricing &amp; Data Ownership</td>
+                <td>MIT Open Source, 100% on your own VPS</td>
+                <td>$99–$399/month per workspace, cloud-locked</td>
+              </tr>
+              <tr>
+                <td>GEO / AI Search Signals</td>
+                <td>Native <code>llms.txt</code>, AI bot policies, RAG citation probes</td>
+                <td>Partial add-ons or unsupported</td>
+              </tr>
+              <tr>
+                <td>Real Crawler Log Radar</td>
+                <td>Incremental Nginx TSV parser for 30+ bots (4xx/5xx alerts)</td>
+                <td>Requires separate enterprise log analyzer</td>
+              </tr>
+              <tr>
+                <td>GSC + Bing + Baidu Coverage</td>
+                <td>Unified GSC (incl. Bridge Mode), Bing API, IndexNow &amp; Baidu</td>
+                <td>Google-centric; no Baidu quota rotation or GSC bridge</td>
+              </tr>
+              <tr>
+                <td>Server Resource Footprint</td>
+                <td class="num">~55 MiB RAM app container (runs on 1–2 GB VPS)</td>
+                <td>Heavy browser workers / SaaS-only</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Interactive Console Preview (Gray) -->
+    <section id="preview" class="sec sec-gray">
+      <div class="wrap">
+        <header class="sec-head">
+          <h2 class="h-sec"><span>Explore every console surface. </span><span class="t-soft">Real UI, zero bloat.</span></h2>
+        </header>
+
+        <div class="tour-tabs" role="tablist" aria-label="Console Views">
+          <button class="tour-tab" role="tab" aria-selected="true"
+            data-img="./assets/screenshots/overview.png"
+            data-alt="IndexRadar Fleet Overview dashboard showing KPI strip, traffic vs crawler trend, and site scores"
+            data-title="Multi-Site Fleet Overview"
+            data-desc="Monitor fleet average SEO/GEO scores, HTTPS uptime, human traffic vs. search &amp; AI crawler trends, and P0/P1 action alerts in a single glance."
+            data-pills="14-Point Score|Uptime &amp; SSL|Traffic vs Bot Trend">
+            Fleet Overview
+          </button>
+          <button class="tour-tab" role="tab" aria-selected="false"
+            data-img="./assets/screenshots/audits.png"
+            data-alt="IndexRadar 14-point SEO and GEO audit matrix table across owned and benchmark domains"
+            data-title="14-Point SEO &amp; GEO Audit Matrix"
+            data-desc="Compare SSR text density, sitemap coverage, hreflang count, JSON-LD types, robots.txt, llms.txt, llms-full.txt, and Markdown support against industry benchmarks."
+            data-pills="SEO 50 + GEO 50|Benchmark Diff|Live Asset Drawer">
+            SEO &amp; GEO Matrix
+          </button>
+          <button class="tour-tab" role="tab" aria-selected="false"
+            data-img="./assets/screenshots/bots.png"
+            data-alt="IndexRadar Search and AI Bot Radar showing stacked crawler hit bars and per-bot HTTP status breakdown"
+            data-title="Search &amp; AI Crawler Radar"
+            data-desc="Track hourly crawl volume from Googlebot, Bingbot, Baiduspider, OAI-SearchBot, PerplexityBot, ClaudeBot, and GPTBot—and catch 4xx/5xx blocks immediately."
+            data-pills="30+ Bot Signatures|inode-safe Log Tail|4xx/5xx Error Log">
+            AI &amp; Search Bot Radar
+          </button>
+          <button class="tour-tab" role="tab" aria-selected="false"
+            data-img="./assets/screenshots/search-console.png"
+            data-alt="IndexRadar official Google Search Console and Bing Webmaster analytics chart and top queries table"
+            data-title="Official GSC &amp; Bing Search Performance"
+            data-desc="Combine real clicks, impressions, CTR, and average rank across Google and Bing, plus an automatic CTR Opportunity Radar for high-impression, low-click keywords."
+            data-pills="GSC Bridge Ready|Bing Webmaster API|CTR Opportunity Radar">
+            GSC &amp; Bing Analytics
+          </button>
+        </div>
+
+        <div class="tour-frame">
+          <div class="tour-media">
+            <img id="tour-img" src="./assets/screenshots/overview.png" width="2880" height="1800" alt="IndexRadar Fleet Overview dashboard showing KPI strip, traffic vs crawler trend, and site scores" />
+          </div>
+          <div class="tour-caption">
+            <div>
+              <h3 id="tour-title">Multi-Site Fleet Overview</h3>
+              <p id="tour-desc">Monitor fleet average SEO/GEO scores, HTTPS uptime, human traffic vs. search &amp; AI crawler trends, and P0/P1 action alerts in a single glance.</p>
+            </div>
+            <div id="tour-pills" class="tour-pills">
+              <span class="pill-tag">14-Point Score</span>
+              <span class="pill-tag">Uptime &amp; SSL</span>
+              <span class="pill-tag">Traffic vs Bot Trend</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Quick Start (White) -->
+    <section id="quickstart" class="sec sec-white">
+      <div class="wrap">
+        <header class="sec-head">
+          <h2 class="h-sec"><span>One container. Fifty-five megabytes. </span><span class="t-soft">Up and running in a minute.</span></h2>
+        </header>
+
+        <div class="deploy-grid">
+          <div class="code-card">
+            <div class="code-head">
+              <span>Docker Compose Quick Start</span>
+              <button class="copy-btn" data-copy-target="code-compose" data-copied-label="Copied">Copy</button>
+            </div>
+            <pre><code id="code-compose">git clone https://github.com/nghqqa/indexradar.git
+cd indexradar
+cp .env.example .env
+
+# Set ADMIN_PASSWORD, SESSION_SECRET, POSTGRES_PASSWORD
+# Optional: SEED_SITES=example.com,docs.example.com
+mkdir -p logs
+docker compose up -d --build</code></pre>
+          </div>
+
+          <div class="steps-list">
+            <div class="step-row">
+              <span class="step-dot">1</span>
+              <div>
+                <h3>Standalone PostgreSQL Included</h3>
+                <p>Default <code>docker-compose.yml</code> bundles <code>postgres:16-alpine</code>. Already running Umami? Switch to <code>docker-compose.with-umami.yml</code> to share one DB.</p>
+              </div>
+            </div>
+            <div class="step-row">
+              <span class="step-dot">2</span>
+              <div>
+                <h3>Add One Nginx Log Format (Optional)</h3>
+                <p>Drop the 3-line <code>indexradar_tsv</code> format from <code>deploy/nginx-indexradar.conf</code> into Nginx to unlock real-time Search &amp; AI Bot Radar across all vhosts.</p>
+              </div>
+            </div>
+            <div class="step-row">
+              <span class="step-dot">3</span>
+              <div>
+                <h3>Connect Bing, GSC &amp; LLM Probing</h3>
+                <p>Paste your Bing API key, connect GSC directly or via <code>scripts/sync_gsc_local.py</code>, and add any OpenAI-compatible key (e.g. DeepSeek) for RAG-GEO citation checks.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Guides & FAQ (Gray) -->
+    <section id="guides" class="sec sec-gray">
+      <div class="wrap">
+        <header class="sec-head">
+          <h2 class="h-sec"><span>Field guides for modern indexing. </span><span class="t-soft">Practical setups for SEO and AI search.</span></h2>
+        </header>
+
+        <div class="guides-grid">
+          <a class="guide-card" href="./guides/geo-audit-checklist/">
+            <h3>14-Point SEO &amp; GEO Audit Checklist</h3>
+            <p>Exact scoring rubric for SSR density, structured JSON-LD, <code>robots.txt</code> AI crawler directives, <code>llms.txt</code>, and <code>llms-full.txt</code>.</p>
+            <span class="guide-more">Read guide &rsaquo;</span>
+          </a>
+          <a class="guide-card" href="./guides/nginx-ai-bot-radar/">
+            <h3>Zero-Overhead Nginx AI Bot Radar</h3>
+            <p>Configure structured TSV logging across multi-domain virtual hosts to monitor OAI-SearchBot, GPTBot, PerplexityBot, and Baiduspider safely.</p>
+            <span class="guide-more">Read guide &rsaquo;</span>
+          </a>
+          <a class="guide-card" href="./guides/gsc-bridge-self-hosted/">
+            <h3>GSC &amp; Bing API + Bridge Mode</h3>
+            <p>Sync official Google Search Console and Bing Webmaster metrics—even when your VPS sits behind network restrictions.</p>
+            <span class="guide-more">Read guide &rsaquo;</span>
+          </a>
+        </div>
+
+        <div id="faq" class="faq-list">
+          <details class="faq-item" open>
+            <summary>What is the difference between SEO and GEO monitoring in IndexRadar?</summary>
+            <p>Traditional SEO measures search engine crawlability and ranking signals (SSR HTML text thickness, canonical URLs, Open Graph, <code>hreflang</code>, sitemaps, and GSC/Bing performance). GEO (Generative Engine Optimization) measures how clearly AI answer engines can ingest and cite your site—auditing <code>robots.txt</code> AI bot permissions, <code>llms.txt</code> / <code>llms-full.txt</code>, JSON-LD entity graphs, AI crawler traffic in Nginx logs, and live RAG-grounded LLM citation rates.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Can IndexRadar run on a small 1–2 GB RAM VPS?</summary>
+            <p>Yes. The backend uses FastAPI with strict PostgreSQL connection pool caps and vanilla ES modules on the frontend (zero Node build container in production). Typical app container usage is ~55 MiB RAM under a 128 MiB limit.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Do I need Umami installed before deploying IndexRadar?</summary>
+            <p>No. Leave <code>UMAMI_DB_URL</code> empty and IndexRadar operates completely standalone with full auditing, bot radar, GSC/Bing analytics, IndexNow/Baidu push, and GEO visibility probing. If you already run Umami, adding a read-only connection unlocks AI referral attribution (ChatGPT, Perplexity, Claude, DeepSeek, Kimi).</p>
+          </details>
+          <details class="faq-item">
+            <summary>How do I sync Google Search Console if my server cannot access googleapis.com?</summary>
+            <p>Run the bundled <code>scripts/sync_gsc_local.py</code> from your workstation or a free GitHub Actions daily workflow. It pulls 90-day daily clicks/impressions, 28-day top queries/pages, and sitemap status from Google and posts them to your IndexRadar ingest endpoint protected by <code>X-SC-Ingest-Token</code>.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Footer CTA (Black) -->
+    <footer class="sec-black site-footer">
+      <div class="wrap">
+        <div class="footer-cta">
+          <h2 class="h-sec">Own your search and AI visibility stack.</h2>
+          <p class="sub">MIT-licensed, privacy-respecting, and built for indie developers running real production sites.</p>
+          <div class="hero-cta">
+            <a class="btn btn-lg btn-primary" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">Star on GitHub</a>
+            <a class="btn btn-lg btn-ghost-dark" href="./zh/">查看中文官网</a>
+          </div>
+        </div>
+        <div class="footer-meta">
+          <span>&copy; 2026 IndexRadar &middot; Released under the MIT License</span>
+          <div class="footer-links">
+            <a href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub</a>
+            <a href="./zh/">简体中文</a>
+            <a href="./llms.txt">llms.txt</a>
+            <a href="./llms-full.txt">llms-full.txt</a>
+            <a href="./sitemap.xml">sitemap.xml</a>
+            <a href="./robots.txt">robots.txt</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <script src="./assets/site.js" defer></script>
+</body>
+</html>

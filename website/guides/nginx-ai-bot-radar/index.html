@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Zero-Overhead Nginx AI Bot Radar (OAI-SearchBot, GPTBot, PerplexityBot) — IndexRadar</title>
+  <meta name="description" content="How to configure structured Nginx TSV access logs to monitor Googlebot, Bingbot, Baiduspider, OAI-SearchBot, GPTBot, PerplexityBot, and ClaudeBot without slowing down your server." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://nghqqa.github.io/indexradar/guides/nginx-ai-bot-radar/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Zero-Overhead Nginx AI Bot Radar — IndexRadar" />
+  <meta property="og:description" content="Track 30+ AI crawlers and search bots across multi-domain Nginx servers using inode-safe incremental TSV log parsing." />
+  <meta property="og:url" content="https://nghqqa.github.io/indexradar/guides/nginx-ai-bot-radar/" />
+  <meta property="og:image" content="https://nghqqa.github.io/indexradar/assets/screenshots/bots.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%230071e3' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%231d1d1f' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%230071e3'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../../assets/site.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": "Zero-Overhead Nginx AI Bot Radar for Multi-Site Servers",
+        "description": "Configure structured TSV access logging in Nginx and parse 30+ search and AI crawler signatures incrementally with IndexRadar.",
+        "datePublished": "2026-12-29",
+        "dateModified": "2026-12-29",
+        "author": {"@type": "Organization", "name": "IndexRadar"},
+        "mainEntityOfPage": "https://nghqqa.github.io/indexradar/guides/nginx-ai-bot-radar/"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {"@type": "ListItem", "position": 1, "name": "IndexRadar", "item": "https://nghqqa.github.io/indexradar/"},
+          {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://nghqqa.github.io/indexradar/#guides"},
+          {"@type": "ListItem", "position": 3, "name": "Nginx AI Bot Radar", "item": "https://nghqqa.github.io/indexradar/guides/nginx-ai-bot-radar/"}
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <nav class="gnav" aria-label="Main Navigation">
+    <div class="gnav-in">
+      <a class="brand" href="../../">IndexRadar</a>
+      <div class="gnav-links">
+        <a href="../../#capabilities">Capabilities</a>
+        <a href="../../#preview">Console</a>
+        <a href="../../#guides">Guides</a>
+      </div>
+      <div class="gnav-act">
+        <a class="nav-lang" href="../../zh/">简体中文</a>
+        <a class="nav-pill" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <header class="article-hero sec-gray">
+      <div class="wrap">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="../../">IndexRadar</a> <span>/</span> <a href="../../#guides">Guides</a> <span>/</span> <span>Nginx AI Bot Radar</span>
+        </nav>
+        <h1 class="h-sec">Zero-Overhead Nginx AI Bot Radar</h1>
+        <p class="sub" style="margin-top:14px">See every visit from OAI-SearchBot, GPTBot, PerplexityBot, ClaudeBot, Googlebot, Bingbot, and Baiduspider—and catch 4xx/5xx blocks immediately.</p>
+      </div>
+    </header>
+
+    <section class="sec sec-white">
+      <div class="wrap article-body">
+        <h2>Why JavaScript Analytics Miss Every Crawler</h2>
+        <p>Client-side analytics (Google Analytics, Plausible, Umami) intentionally filter out automated User-Agents and never execute inside lightweight HTML/Markdown fetchers like <code>OAI-SearchBot</code> or <code>PerplexityBot</code>. The only authoritative record of search and AI crawler activity is your reverse proxy access log.</p>
+
+        <h2>Step 1: Add the Structured TSV Log Format in Nginx</h2>
+        <p>Place this snippet inside your Nginx <code>http { ... }</code> block (for example <code>/etc/nginx/conf.d/indexradar-log.conf</code>). Using tab-separated values with <code>$host</code> captures every virtual host on the server into one clean stream:</p>
+        <pre><code>log_format indexradar_tsv '$time_iso8601\t$host\t$remote_addr\t$status\t'
+                          '$request_method\t$request_uri\t$request_time\t'
+                          '$http_referer\t$http_user_agent';
+
+access_log /var/log/nginx/indexradar.access.log indexradar_tsv;</code></pre>
+        <p>Test and reload Nginx with <code>nginx -t &amp;&amp; systemctl reload nginx</code>.</p>
+
+        <h2>Step 2: Mount Logs Read-Only into IndexRadar</h2>
+        <p>Set <code>HOST_NGINX_LOG_DIR=/var/log/nginx</code> in your IndexRadar <code>.env</code> file. Every 60 seconds, IndexRadar reads only new bytes since the last persisted <code>(inode, byte_offset)</code> in PostgreSQL—automatically resetting on <code>logrotate</code> without double-counting or loading large files into RAM.</p>
+
+        <h2>Tracked Bot Taxonomy (30+ Signatures)</h2>
+        <ul>
+          <li><strong>AI Search &amp; LLM Crawlers:</strong> <code>OAI-SearchBot</code>, <code>ChatGPT-User</code>, <code>GPTBot</code>, <code>PerplexityBot</code>, <code>Perplexity-User</code>, <code>ClaudeBot</code>, <code>Claude-SearchBot</code>, <code>Google-Extended</code>, <code>DeepSeekBot</code>, <code>Applebot-Extended</code>, <code>Meta-ExternalAgent</code>.</li>
+          <li><strong>Global Search Engines:</strong> <code>Googlebot</code>, <code>GoogleOther</code>, <code>Bingbot</code>, <code>Applebot</code>, <code>YandexBot</code>, <code>DuckDuckBot</code>, <code>Naver Yeti</code>.</li>
+          <li><strong>China Search Engines:</strong> <code>Baiduspider</code>, <code>Bytespider</code>, <code>YisouSpider</code>, <code>SogouSpider</code>, <code>360Spider</code>, <code>PetalBot</code>, <code>Shenma</code>.</li>
+        </ul>
+        <p style="margin-top:28px"><a class="btn btn-primary" href="../../#quickstart">Deploy IndexRadar in 1 Minute</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="sec-black site-footer">
+    <div class="wrap footer-meta">
+      <span>&copy; 2026 IndexRadar &middot; MIT License</span>
+      <div class="footer-links">
+        <a href="../../">Home</a>
+        <a href="../geo-audit-checklist/">14-Point Checklist</a>
+        <a href="../gsc-bridge-self-hosted/">GSC Bridge Guide</a>
+        <a href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# IndexRadar
+
+> Open-source, self-hosted multi-site SEO & GEO (Generative Engine Optimization / AI Search) observatory, Nginx crawler radar, Google Search Console & Bing Webmaster analytics console, and IndexNow/Baidu push engine. Runs in ~55 MiB RAM on a 1–2 GB VPS.
+
+## Core Pages
+- [Home (English)](https://nghqqa.github.io/indexradar/): Overview, interactive console preview, architecture, comparison, quick start, and FAQ.
+- [首页（简体中文）](https://nghqqa.github.io/indexradar/zh/): 中文产品介绍、14 项 SEO & GEO 体检、爬虫雷达与一键 Docker 部署指南。
+- [GitHub Repository](https://github.com/nghqqa/indexradar): MIT-licensed source code (FastAPI + PostgreSQL 16 + ECharts).
+
+## Technical Guides
+- [14-Point SEO & GEO Audit Checklist](https://nghqqa.github.io/indexradar/guides/geo-audit-checklist/): Scoring rubric covering SSR text thickness, canonical, OG, JSON-LD, hreflang, robots.txt AI crawler rules, sitemap.xml, llms.txt, llms-full.txt, and Accept: text/markdown.
+- [Zero-Overhead Nginx AI Bot Radar](https://nghqqa.github.io/indexradar/guides/nginx-ai-bot-radar/): How to capture and classify 30+ AI crawlers (OAI-SearchBot, GPTBot, PerplexityBot, ClaudeBot, DeepSeekBot) and search bots via structured TSV logs.
+- [GSC & Bing Official API + Bridge Mode](https://nghqqa.github.io/indexradar/guides/gsc-bridge-self-hosted/): Connecting Bing Webmaster API and Google Search Console API, including local / GitHub Actions bridge sync for restricted regions.
+
+## Full Machine-Readable Knowledge
+- [llms-full.txt](https://nghqqa.github.io/indexradar/llms-full.txt): Complete technical specification, environment variables, scoring rubric, bot taxonomy, and deployment recipes.

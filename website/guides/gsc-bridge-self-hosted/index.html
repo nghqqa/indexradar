@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Syncing Google Search Console &amp; Bing Webmaster APIs on a Self-Hosted VPS — IndexRadar</title>
+  <meta name="description" content="Step-by-step guide to connecting official Bing Webmaster API and Google Search Console API in IndexRadar, including Bridge Mode for VPS servers that cannot reach googleapis.com." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://nghqqa.github.io/indexradar/guides/gsc-bridge-self-hosted/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Syncing GSC &amp; Bing Webmaster APIs (Including Bridge Mode) — IndexRadar" />
+  <meta property="og:description" content="Unify Google Search Console and Bing Webmaster metrics and surface high-impression, low-CTR opportunities." />
+  <meta property="og:url" content="https://nghqqa.github.io/indexradar/guides/gsc-bridge-self-hosted/" />
+  <meta property="og:image" content="https://nghqqa.github.io/indexradar/assets/screenshots/search-console.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%230071e3' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%231d1d1f' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%230071e3'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../../assets/site.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": "Syncing Google Search Console & Bing Webmaster APIs on a Self-Hosted VPS",
+        "description": "Connect official Bing Webmaster API and Google Search Console API with direct, proxy, or local/GitHub Actions bridge sync.",
+        "datePublished": "2026-12-29",
+        "dateModified": "2026-12-29",
+        "author": {"@type": "Organization", "name": "IndexRadar"},
+        "mainEntityOfPage": "https://nghqqa.github.io/indexradar/guides/gsc-bridge-self-hosted/"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {"@type": "ListItem", "position": 1, "name": "IndexRadar", "item": "https://nghqqa.github.io/indexradar/"},
+          {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://nghqqa.github.io/indexradar/#guides"},
+          {"@type": "ListItem", "position": 3, "name": "GSC & Bing API Bridge Guide", "item": "https://nghqqa.github.io/indexradar/guides/gsc-bridge-self-hosted/"}
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <nav class="gnav" aria-label="Main Navigation">
+    <div class="gnav-in">
+      <a class="brand" href="../../">IndexRadar</a>
+      <div class="gnav-links">
+        <a href="../../#capabilities">Capabilities</a>
+        <a href="../../#preview">Console</a>
+        <a href="../../#guides">Guides</a>
+      </div>
+      <div class="gnav-act">
+        <a class="nav-lang" href="../../zh/">简体中文</a>
+        <a class="nav-pill" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <header class="article-hero sec-gray">
+      <div class="wrap">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="../../">IndexRadar</a> <span>/</span> <a href="../../#guides">Guides</a> <span>/</span> <span>GSC &amp; Bing API Bridge Guide</span>
+        </nav>
+        <h1 class="h-sec">Syncing Google Search Console &amp; Bing Webmaster APIs</h1>
+        <p class="sub" style="margin-top:14px">Bring real impressions, clicks, CTR, average position, and sitemap health from both engines into one dashboard—even from restricted VPS regions.</p>
+      </div>
+    </header>
+
+    <section class="sec sec-white">
+      <div class="wrap article-body">
+        <h2>1. Bing Webmaster Tools API (1 Key for All Verified Sites)</h2>
+        <p>In Bing Webmaster Tools, open <strong>Settings &rarr; API Access &rarr; API Key</strong>, copy the key, and save it in IndexRadar's <strong>Search Performance (GSC/Bing)</strong> tab. Because <code>ssl.bing.com</code> is globally reachable, IndexRadar automatically pulls daily metrics, top queries, top pages, and crawl error counts across every verified domain every morning.</p>
+
+        <h2>2. Google Search Console API (Direct, Proxy, or Bridge Mode)</h2>
+        <ol>
+          <li>Create a Google Cloud Service Account in a standard GCP project and enable <strong>Google Search Console API</strong> (<code>searchconsole.googleapis.com</code>).</li>
+          <li>Add the service account's <code>client_email</code> under <strong>Search Console &rarr; Settings &rarr; Users and permissions</strong> (Restricted is enough for read-only reporting).</li>
+          <li>If your server can reach <code>googleapis.com</code> directly (or via an HTTP proxy), paste the JSON key directly in IndexRadar.</li>
+        </ol>
+
+        <h3>Using Bridge Mode (No Server Proxy Needed)</h3>
+        <p>If your VPS sits in mainland China or a restricted network, run the built-in bridge script from your local machine or a scheduled GitHub Actions workflow:</p>
+        <pre><code>pip install google-auth requests httpx
+python scripts/sync_gsc_local.py \
+  --creds ./gsc-service-account.json \
+  --site sc-domain:example.com \
+  --hub https://radar.example.com \
+  --token &lt;INGEST_TOKEN_FROM_DASHBOARD&gt;</code></pre>
+
+        <h2>3. Acting on the CTR Opportunity Radar</h2>
+        <p>Once synced, IndexRadar flags queries with <strong>&ge; 10 impressions and CTR &lt; 3.5%</strong>. These are pages Google and Bing already rank on page 1–2 where a sharper title, meta description, or dedicated landing guide unlocks immediate organic clicks.</p>
+        <p style="margin-top:28px"><a class="btn btn-primary" href="../../#quickstart">Deploy IndexRadar in 1 Minute</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="sec-black site-footer">
+    <div class="wrap footer-meta">
+      <span>&copy; 2026 IndexRadar &middot; MIT License</span>
+      <div class="footer-links">
+        <a href="../../">Home</a>
+        <a href="../geo-audit-checklist/">14-Point Checklist</a>
+        <a href="../nginx-ai-bot-radar/">Nginx Bot Radar Guide</a>
+        <a href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

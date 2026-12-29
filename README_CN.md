@@ -2,11 +2,25 @@
 
 **轻量级自托管多站点 SEO & GEO（AI 搜索优化）巡检、爬虫雷达与收录增长控制台 —— 单容器仅占约 55 MiB 内存，1–2 GB 轻量云 VPS 轻松运行。**
 
-[English](./README.md) | [简体中文](./README_CN.md)
+[项目官网](https://nghqqa.github.io/indexradar/zh/) · [English Site](https://nghqqa.github.io/indexradar/) · [English README](./README.md) · [简体中文](./README_CN.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f172a.svg)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2563eb.svg)](https://www.python.org/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Compose-0ea5e9.svg)](./docker-compose.yml)
+
+![IndexRadar 站群总览控制台](./docs/screenshots/overview.png)
+
+---
+
+## 控制台界面预览（脱敏演示数据）
+
+| 14 项 SEO & GEO 评分矩阵 | 搜索 & AI 爬虫雷达 |
+| :---: | :---: |
+| ![14 项 SEO & GEO 评分矩阵](./docs/screenshots/audits.png) | ![搜索与 AI 爬虫雷达](./docs/screenshots/bots.png) |
+
+| 官方搜索引擎表现（Google Search Console & Bing Webmaster） |
+| :---: |
+| ![GSC 与 Bing 搜索表现](./docs/screenshots/search-console.png) |
 
 ---
 

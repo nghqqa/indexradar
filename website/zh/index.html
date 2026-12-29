@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IndexRadar（收录雷达）— 开源自托管多站点 SEO &amp; GEO 巡检与 AI 爬虫观测台</title>
+  <meta name="description" content="轻量级开源自托管多站点 SEO 与 GEO（AI 搜索优化）观测控制台。14 项自动化体检含 llms.txt 检测、Nginx 增量解析 30+ 搜索引擎与 AI 爬虫、接入 GSC 与 Bing 官方 API、支持 IndexNow 与百度配额轮转推送，单容器仅占约 55 MiB 内存。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://nghqqa.github.io/indexradar/zh/" />
+  <link rel="alternate" hreflang="en" href="https://nghqqa.github.io/indexradar/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://nghqqa.github.io/indexradar/zh/" />
+  <link rel="alternate" hreflang="x-default" href="https://nghqqa.github.io/indexradar/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="IndexRadar" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:title" content="IndexRadar（收录雷达）— 开源自托管 SEO &amp; GEO 观测台" />
+  <meta property="og:description" content="14 项 SEO/GEO 评分体检、Nginx 搜索与 AI 爬虫雷达、GSC/Bing 官方搜索报表、IndexNow 与百度自动推送，单容器仅占约 55 MiB 内存。" />
+  <meta property="og:url" content="https://nghqqa.github.io/indexradar/zh/" />
+  <meta property="og:image" content="https://nghqqa.github.io/indexradar/assets/screenshots/overview.png" />
+  <meta property="og:image:width" content="2880" />
+  <meta property="og:image:height" content="1800" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="IndexRadar（收录雷达）— 开源自托管 SEO &amp; GEO 观测台" />
+  <meta name="twitter:description" content="实时监控 Googlebot、Bingbot、Baiduspider、OAI-SearchBot、PerplexityBot 与 llms.txt，1–2 GB 轻量云轻松运行。" />
+  <meta name="twitter:image" content="https://nghqqa.github.io/indexradar/assets/screenshots/overview.png" />
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%230071e3' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%231d1d1f' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%230071e3'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../assets/site.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "IndexRadar（收录雷达）",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Linux, Docker, macOS, Windows",
+        "softwareVersion": "1.0.0",
+        "license": "https://opensource.org/licenses/MIT",
+        "url": "https://nghqqa.github.io/indexradar/zh/",
+        "codeRepository": "https://github.com/nghqqa/indexradar",
+        "inLanguage": "zh-CN",
+        "description": "开源自托管多站点 SEO 与 GEO（AI 搜索优化）观测平台，支持 14 项自动体检、Nginx 搜索与 AI 爬虫雷达、Google Search Console 与 Bing Webmaster 官方 API 聚合、IndexNow 与百度推送及大模型引用拨测。",
+        "screenshot": "https://nghqqa.github.io/indexradar/assets/screenshots/overview.png",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "CNY"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "IndexRadar 中的 SEO 和 GEO 监测有什么区别？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "SEO 聚焦传统搜索引擎抓取与排名基础（首屏 SSR 文本厚度、Canonical、OG 标签、hreflang、Sitemap 以及 GSC/Bing 曝光点击）；GEO（生成式引擎优化）则聚焦 AI 搜索引擎可见度，覆盖 llms.txt、llms-full.txt、JSON-LD 结构化实体、robots.txt 对 OAI-SearchBot/GPTBot/PerplexityBot/ClaudeBot 的放行策略、AI 爬虫抓取日志以及大模型实时引用拨测。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "国内云服务器无法直连 googleapis.com，怎么同步 Google Search Console？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "IndexRadar 内置了 scripts/sync_gsc_local.py 桥接脚本，可在能访问 Google 的本机或免费 GitHub Actions 定时任务中运行，拉取近 90 天 GSC 曝光、点击、搜索词、着陆页与 Sitemap 状态并安全推送到你的服务器控制台。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "百度个人备案站点每日只有 10 条 API 推送额度，IndexRadar 怎么处理？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "IndexRadar 为每个站点维护持久化推送游标（baidu_push_cursor），每日定时从 Sitemap 轮转推送下一批 URL；触发配额上限时自动回退至 10 条/天，待站点权重提升、百度配额放开后自动扩容至 100 条/天。"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+
+  <nav class="gnav" aria-label="主导航">
+    <div class="gnav-in">
+      <a class="brand" href="./">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="4.5" />
+          <path d="M12 12l6.2-6.2" stroke-linecap="round" />
+        </svg>
+        <span>IndexRadar</span>
+      </a>
+      <div class="gnav-links">
+        <a href="#capabilities">核心能力</a>
+        <a href="#preview">控制台预览</a>
+        <a href="#quickstart">一键部署</a>
+        <a href="#guides">实践指南</a>
+        <a href="#faq">常见问题</a>
+      </div>
+      <div class="gnav-act">
+        <a class="nav-lang" href="../" hreflang="en">English</a>
+        <a class="nav-pill" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.04c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5.99.11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.34-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.17 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.17.77.84 1.24 1.91 1.24 3.22 0 4.6-2.81 5.62-5.49 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.82.58A12 12 0 0 0 12 .5Z"/></svg>
+          <span>GitHub</span>
+        </a>
+        <button id="menu-btn" class="menu-btn" aria-label="打开菜单" aria-expanded="false">
+          <span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div id="mobile-drawer" class="mobile-drawer" hidden>
+    <a href="#capabilities">核心能力</a>
+    <a href="#preview">控制台预览</a>
+    <a href="#quickstart">一键部署</a>
+    <a href="#guides">实践指南</a>
+    <a href="#faq">常见问题</a>
+    <a href="../">English Site</a>
+    <a href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub 源码</a>
+  </div>
+
+  <main id="main">
+    <!-- 1. Hero (Black) -->
+    <section class="hero sec-black glow-host">
+      <div class="wrap">
+        <h1 class="h-hero">看清搜索引擎与 AI 爬虫如何抓取你的站群。</h1>
+        <p class="sub">开源自托管多站点 SEO &amp; GEO 观测控制台。自动完成 14 项收录与 AI 友好度体检，实时捕捉 30+ 搜索及大模型爬虫，统一汇总 Google Search Console、Bing、IndexNow 与百度推送。</p>
+        <div class="hero-cta">
+          <a class="btn btn-lg btn-primary" href="#quickstart">1 分钟 Docker 部署</a>
+          <a class="tlink" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">访问 GitHub 仓库</a>
+        </div>
+        <div class="hero-facts num">
+          <span><i></i>约 55 MiB 极低内存</span>
+          <span><i></i>MIT 协议完全开源</span>
+          <span><i></i>支持国内 VPS 桥接同步 GSC</span>
+          <span><i></i>原生 llms.txt 与 AI 爬虫雷达</span>
+        </div>
+
+        <div class="hero-stage">
+          <div class="stage-chrome" aria-hidden="true">
+            <div class="stage-dots"><span></span><span></span><span></span></div>
+            <div class="stage-url">radar.example.com — IndexRadar 多站点 SEO &amp; GEO 控制台</div>
+            <div style="width:40px"></div>
+          </div>
+          <img src="../assets/screenshots/overview.png" width="2880" height="1800" alt="IndexRadar 多站点 SEO 与 GEO 观测总览界面，展示站群综合评分、访客与 AI 爬虫趋势图以及全站健康矩阵" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Capabilities (White) -->
+    <section id="capabilities" class="sec sec-white">
+      <div class="wrap">
+        <header class="sec-head">
+          <h2 class="h-sec"><span>一套台账管透 SEO 与 GEO。</span><span class="t-soft">不再盲等收录，也不再漏掉 AI 搜索红利。</span></h2>
+        </header>
+
+        <div class="cap-grid">
+          <article class="panel-card">
+            <h3 class="h-card">14 项 SEO &amp; GEO 自动化巡检与标杆对照</h3>
+            <p>每小时自动巡检自有站群与外部参考标杆，透明拆解 SEO（50 分）与 GEO（50 分）得分短板，一眼定位影响收录与大模型引用的根因。</p>
+            <ul class="cap-list">
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>自动识别空壳 SPA（首屏可见文本 &lt; 600 字）、缺失 Canonical、JSON-LD 报错、SSL 证书到期与双语 <code>hreflang</code> 缺口。</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>核验 <code>robots.txt</code> 对 <code>OAI-SearchBot</code>、<code>GPTBot</code>、<code>PerplexityBot</code>、<code>ClaudeBot</code> 的放行策略及 <code>llms.txt</code> / <code>llms-full.txt</code> 实质内容。</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>点击任意站点打开右侧工作台抽屉，直接预览线上资产源码并查看历史评分走势。</span>
+              </li>
+            </ul>
+          </article>
+
+          <article class="panel-card">
+            <h3 class="h-card">零侵入 Nginx 爬虫雷达 + 自动推送与引用拨测</h3>
+            <p>前端统计工具天然屏蔽爬虫，而服务器日志不会说谎。IndexRadar 只读挂载 Nginx 日志增量解析，并与主动推送、官方搜索报表形成闭环。</p>
+            <ul class="cap-list">
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>基于 <code>inode</code> 与偏移量持久化，日志轮转不重复计数；实时区分 AI 爬虫、海外搜索与国内搜索并捕获 4xx/5xx 拦截样本。</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>自动解析全站 Sitemap，支持 IndexNow 全球秒推与百度游标轮转推送（自动兼容 10 条/天额度）。</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>区分品牌词与非品牌拉新词，结合 Bing 实时搜索上下文与 DeepSeek / OpenAI 兼容接口验证大模型真实引用率。</span>
+              </li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="table-shell">
+          <table class="cmp-table">
+            <thead>
+              <tr>
+                <th>核心维度</th>
+                <th>IndexRadar（开源自托管）</th>
+                <th>传统商业 SEO SaaS</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>成本与数据主权</td>
+                <td>MIT 协议免费自托管，数据留在自己服务器</td>
+                <td>月费 $99–$399 起，按站点/配额阶梯收费</td>
+              </tr>
+              <tr>
+                <td>GEO / AI 搜索支持</td>
+                <td>原生监测 <code>llms.txt</code>、AI 爬虫与 RAG 引用率</td>
+                <td>多为高价附加包或仅覆盖传统蓝链</td>
+              </tr>
+              <tr>
+                <td>国内 + 海外双轨适配</td>
+                <td>内置 GSC 桥接脚本、Bing API、IndexNow 与百度推送</td>
+                <td>偏重欧美生态，不支持百度额度轮转与国内桥接</td>
+              </tr>
+              <tr>
+                <td>服务器资源消耗</td>
+                <td class="num">应用容器仅约 55 MiB 内存（1–2 GB 轻量云无压力）</td>
+                <td>纯云端或重型无头爬虫集群</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Interactive Console Tour (Gray) -->
+    <section id="preview" class="sec sec-gray">
+      <div class="wrap">
+        <header class="sec-head">
+          <h2 class="h-sec"><span>四大核心工作台一目了然。</span><span class="t-soft">全部为脱敏后的真实控制台渲染。</span></h2>
+        </header>
+
+        <div class="tour-tabs" role="tablist" aria-label="控制台视图切换">
+          <button class="tour-tab" role="tab" aria-selected="true"
+            data-img="../assets/screenshots/overview.png"
+            data-alt="IndexRadar 站群总览视图"
+            data-title="站群综合总览"
+            data-desc="集中呈现自有站群 SEO/GEO 均分、全站 HTTPS 健康度、人类 PV 与搜索/AI 爬虫趋势曲线以及 P0/P1 优先整改雷达。"
+            data-pills="14 项综合评分|在线延迟与 SSL|访客与爬虫趋势">
+            站群总览
+          </button>
+          <button class="tour-tab" role="tab" aria-selected="false"
+            data-img="../assets/screenshots/audits.png"
+            data-alt="IndexRadar 14 项 SEO 与 GEO 评分矩阵视图"
+            data-title="14 项 SEO &amp; GEO 体检矩阵"
+            data-desc="逐站横向对比首屏 SSR 字数、Sitemap 页面数、hreflang、JSON-LD、robots.txt、llms.txt、llms-full.txt 与 Markdown 协商能力。"
+            data-pills="SEO 50 + GEO 50|外部标杆对照|实时资产检视">
+            SEO &amp; GEO 矩阵
+          </button>
+          <button class="tour-tab" role="tab" aria-selected="false"
+            data-img="../assets/screenshots/bots.png"
+            data-alt="IndexRadar 搜索与 AI 爬虫雷达视图"
+            data-title="搜索 &amp; AI 爬虫雷达"
+            data-desc="按小时堆叠统计 AI 爬虫、海外搜索与国内搜索抓取频次，细分每个站点、每个爬虫的 2xx/3xx/4xx/5xx 状态码与 Top 抓取路径。"
+            data-pills="30+ 爬虫特征库|inode 防重读|4xx/5xx 拦截告警">
+            搜索 &amp; AI 爬虫雷达
+          </button>
+          <button class="tour-tab" role="tab" aria-selected="false"
+            data-img="../assets/screenshots/search-console.png"
+            data-alt="IndexRadar Google Search Console 与 Bing Webmaster 搜索表现视图"
+            data-title="官方搜索表现（GSC + Bing）"
+            data-desc="同屏对比 Google 与 Bing 官方曝光、点击、CTR 与平均排名，自动揪出「高曝光低点击」的 CTR 机会词，精准指导标题与着陆页优化。"
+            data-pills="GSC 国内桥接|Bing 官方 API|CTR 机会雷达">
+            GSC &amp; Bing 报表
+          </button>
+        </div>
+
+        <div class="tour-frame">
+          <div class="tour-media">
+            <img id="tour-img" src="../assets/screenshots/overview.png" width="2880" height="1800" alt="IndexRadar 站群总览视图" />
+          </div>
+          <div class="tour-caption">
+            <div>
+              <h3 id="tour-title">站群综合总览</h3>
+              <p id="tour-desc">集中呈现自有站群 SEO/GEO 均分、全站 HTTPS 健康度、人类 PV 与搜索/AI 爬虫趋势曲线以及 P0/P1 优先整改雷达。</p>
+            </div>
+            <div id="tour-pills" class="tour-pills">
+              <span class="pill-tag">14 项综合评分</span>
+              <span class="pill-tag">在线延迟与 SSL</span>
+              <span class="pill-tag">访客与爬虫趋势</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Quick Start (White) -->
+    <section id="quickstart" class="sec sec-white">
+      <div class="wrap">
+        <header class="sec-head">
+          <h2 class="h-sec"><span>单容器约 55 MiB 内存。</span><span class="t-soft">1 分钟在任意 Linux VPS 跑起来。</span></h2>
+        </header>
+
+        <div class="deploy-grid">
+          <div class="code-card">
+            <div class="code-head">
+              <span>Docker Compose 快速启动</span>
+              <button class="copy-btn" data-copy-target="code-compose-zh" data-copied-label="已复制">复制命令</button>
+            </div>
+            <pre><code id="code-compose-zh">git clone https://github.com/nghqqa/indexradar.git
+cd indexradar
+cp .env.example .env
+
+# 修改 ADMIN_PASSWORD / SESSION_SECRET / POSTGRES_PASSWORD
+# 国内服务器可在 .env 开启 PIP_INDEX_URL 镜像源加速构建
+mkdir -p logs
+docker compose up -d --build</code></pre>
+          </div>
+
+          <div class="steps-list">
+            <div class="step-row">
+              <span class="step-dot">1</span>
+              <div>
+                <h3>开箱即用，不强依赖 Umami</h3>
+                <p>默认编排自带 <code>postgres:16-alpine</code>；如服务器已部署 Umami，可直接使用 <code>docker-compose.with-umami.yml</code> 共享数据库并解锁 AI 引流归因。</p>
+              </div>
+            </div>
+            <div class="step-row">
+              <span class="step-dot">2</span>
+              <div>
+                <h3>3 行 Nginx 配置开启爬虫雷达</h3>
+                <p>将 <code>deploy/nginx-indexradar.conf</code> 中的 <code>indexradar_tsv</code> 日志格式加入 Nginx <code>http</code> 块并重载，60 秒内即见全站爬虫趋势。</p>
+              </div>
+            </div>
+            <div class="step-row">
+              <span class="step-dot">3</span>
+              <div>
+                <h3>接入 Bing / GSC 与大模型拨测</h3>
+                <p>在控制台粘贴 Bing API Key、运行 <code>sync_gsc_local.py</code> 同步谷歌数据，并配置 DeepSeek 等 OpenAI 兼容接口定时测算 GEO 引用率。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Guides & FAQ (Gray) -->
+    <section id="guides" class="sec sec-gray">
+      <div class="wrap">
+        <header class="sec-head">
+          <h2 class="h-sec"><span>配套实战技术指南。</span><span class="t-soft">从零把站群的 SEO 与 GEO 优化到满分。</span></h2>
+        </header>
+
+        <div class="guides-grid">
+          <a class="guide-card" href="../guides/geo-audit-checklist/">
+            <h3>14 项 SEO &amp; GEO 满分体检清单</h3>
+            <p>详解 SSR 文本厚度、JSON-LD、<code>robots.txt</code> AI 爬虫放行、<code>llms.txt</code> 与 <code>llms-full.txt</code> 的完整评分规则。</p>
+            <span class="guide-more">阅读指南（EN）&rsaquo;</span>
+          </a>
+          <a class="guide-card" href="../guides/nginx-ai-bot-radar/">
+            <h3>零开销 Nginx AI 爬虫雷达配置</h3>
+            <p>用结构化 TSV 日志统一采集多站点 Googlebot、Baiduspider、OAI-SearchBot 与 PerplexityBot 抓取明细。</p>
+            <span class="guide-more">阅读指南（EN）&rsaquo;</span>
+          </a>
+          <a class="guide-card" href="../guides/gsc-bridge-self-hosted/">
+            <h3>自托管 VPS 接入 GSC 与 Bing 官方 API</h3>
+            <p>国内服务器如何通过本地或 GitHub Actions 桥接脚本无痛同步 Google Search Console 近 90 天真实数据。</p>
+            <span class="guide-more">阅读指南（EN）&rsaquo;</span>
+          </a>
+        </div>
+
+        <div id="faq" class="faq-list">
+          <details class="faq-item" open>
+            <summary>IndexRadar 中的 SEO 和 GEO 监测有什么区别？</summary>
+            <p>SEO 面向传统搜索引擎（Google、Bing、百度），重点检查 SSR 渲染厚度、Canonical、OG 标签、多语言 <code>hreflang</code>、Sitemap 与官方曝光点击；GEO（生成式引擎优化）面向 ChatGPT Search、Perplexity、Claude、DeepSeek 等 AI 搜索，重点监测 <code>robots.txt</code> 对 AI 爬虫的放行策略、<code>llms.txt</code> / <code>llms-full.txt</code> 质量、JSON-LD 语义结构、AI 爬虫真实访问日志及大模型引用率。</p>
+          </details>
+          <details class="faq-item">
+            <summary>国内服务器无法直连 googleapis.com 怎么办？</summary>
+            <p>IndexRadar 内置 <code>scripts/sync_gsc_local.py</code> 桥接脚本，你可以在本机或免费 GitHub Actions 定时任务中拉取 GSC 90 天趋势、热门搜索词、着陆页与 Sitemap 健康度，通过 <code>X-SC-Ingest-Token</code> 安全推送到你的服务器实例。</p>
+          </details>
+          <details class="faq-item">
+            <summary>百度个人备案站每天只有 10 条 API 推送额度怎么适配？</summary>
+            <p>系统为每个站点持久化维护 <code>baidu_push_cursor</code> 推送游标，每天按序从 Sitemap 轮转推进下一批页面；遇到每日 10 条限额自动平滑降级，当站点权重上升、额度扩容后自动切换至最高 100 条/天。</p>
+          </details>
+          <details class="faq-item">
+            <summary>2 GB 内存的轻量云服务器上跑得动吗？</summary>
+            <p>完全没问题。IndexRadar 后端采用单进程 FastAPI + 严格受限的数据库连接池，前端零打包框架直出，生产实测应用容器仅占约 55 MiB 内存（默认设置 <code>mem_limit: 128m</code>）。</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Footer CTA (Black) -->
+    <footer class="sec-black site-footer">
+      <div class="wrap">
+        <div class="footer-cta">
+          <h2 class="h-sec">把搜索与 AI 引流的数据主权握在自己手里。</h2>
+          <p class="sub">MIT 协议开源，欢迎 Star、提 Issue 或直接部署到你的多站点服务器。</p>
+          <div class="hero-cta">
+            <a class="btn btn-lg btn-primary" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">前往 GitHub 点 Star</a>
+            <a class="btn btn-lg btn-ghost-dark" href="../">Switch to English</a>
+          </div>
+        </div>
+        <div class="footer-meta">
+          <span>&copy; 2026 IndexRadar &middot; MIT License</span>
+          <div class="footer-links">
+            <a href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">GitHub</a>
+            <a href="../">English</a>
+            <a href="../llms.txt">llms.txt</a>
+            <a href="../llms-full.txt">llms-full.txt</a>
+            <a href="../sitemap.xml">sitemap.xml</a>
+            <a href="../robots.txt">robots.txt</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <script src="../assets/site.js" defer></script>
+</body>
+</html>

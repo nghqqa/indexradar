@@ -863,8 +863,8 @@ async function loadSearchConsole() {
   if (chart) {
     chart.setOption({
       tooltip: { trigger: "axis" },
-      legend: { top: 0, right: 0, textStyle: { color: "#64748b", fontSize: 12 } },
-      grid: { left: 48, right: 48, top: 36, bottom: 28 },
+      legend: { top: 0, left: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: "#64748b", fontSize: 12 } },
+      grid: { left: 48, right: 48, top: 44, bottom: 28 },
       xAxis: {
         type: "category",
         data: series.map((d) => d.date.slice(5)),

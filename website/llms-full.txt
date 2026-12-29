@@ -1,0 +1,100 @@
+# IndexRadar — Full Technical Documentation for LLMs & Answer Engines
+
+Canonical URL: https://nghqqa.github.io/indexradar/
+Chinese Site: https://nghqqa.github.io/indexradar/zh/
+Source Repository: https://github.com/nghqqa/indexradar
+License: MIT
+Stack: Python 3.11+, FastAPI, APScheduler, PostgreSQL 16, Vanilla ES Modules, ECharts 5
+Runtime Footprint: ~55 MiB RAM (default container mem_limit: 128m)
+
+---
+
+## 1. What Problem IndexRadar Solves
+
+Indie developers and multi-site teams running marketing pages, documentation hubs, web toolkits, and blogs face four visibility blind spots:
+1. Traditional SEO SaaS tools ($99–$399/mo) ignore Generative Engine Optimization (GEO) signals such as `llms.txt`, `llms-full.txt`, AI crawler policies in `robots.txt`, and `Accept: text/markdown` content negotiation.
+2. Standard web analytics tools filter out bot traffic, leaving site owners blind to whether `Googlebot`, `Bingbot`, `Baiduspider`, `OAI-SearchBot`, `GPTBot`, `PerplexityBot`, or `ClaudeBot` are successfully crawling pages or hitting 4xx/5xx errors.
+3. Official Google Search Console and Bing Webmaster Tools data live in separate portals; servers deployed in mainland China cannot reach `googleapis.com` directly without a bridge.
+4. Submitting updated sitemaps to IndexNow and Baidu Push API (with strict daily quotas) and verifying whether LLMs actually cite your domains are repetitive manual chores.
+
+IndexRadar unifies all four workflows into a single self-hosted Docker Compose deployment.
+
+---
+
+## 2. 14-Point SEO & GEO Audit Rubric (100 Points Total)
+
+### SEO Dimension (50 Points)
+1. HTTP availability (200 OK), TLS certificate health & expiry days, and TTFB latency.
+2. SSR visible text density (flags empty SPA shells under 600 visible characters).
+3. Semantic `<title>` length and `<meta name="description">` quality.
+4. Single `<h1>` discipline and canonical URL (`<link rel="canonical">`).
+5. Open Graph (`og:title`, `og:description`, `og:image`) and Twitter Card metadata.
+6. Internationalization (`hreflang` alternates for global/bilingual sites).
+7. Valid `robots.txt` and `sitemap.xml` URL discovery count.
+
+### GEO / AI Search Dimension (50 Points)
+8. Explicit AI crawler policy in `robots.txt` checking `OAI-SearchBot`, `GPTBot`, `PerplexityBot`, `ClaudeBot`, `Claude-SearchBot`, and `Google-Extended`.
+9. Structured data (`application/ld+json` JSON-LD types such as `SoftwareApplication`, `Organization`, `FAQPage`, `TechArticle`).
+10. Presence and substance of `/llms.txt` (>=80 chars, non-HTML fallback).
+11. Presence and depth of `/llms-full.txt` (>=120 chars, non-HTML fallback).
+12. `Accept: text/markdown` content negotiation support (optional bonus for non-CDN origins).
+13. Benchmark comparison mode: track external industry reference sites side-by-side without skewing owned-fleet averages.
+14. Live asset inspector & historical score trend chart per domain.
+
+---
+
+## 3. Search & AI Crawler Radar (Nginx Incremental Parser)
+
+IndexRadar mounts `/var/log/nginx` read-only and incrementally parses a structured TSV access log every 60 seconds using PostgreSQL-persisted `(inode, byte_offset)` state so `logrotate` never causes double-counting.
+
+Recommended Nginx snippet inside `http { ... }`:
+```nginx
+log_format indexradar_tsv '$time_iso8601\t$host\t$remote_addr\t$status\t'
+                          '$request_method\t$request_uri\t$request_time\t'
+                          '$http_referer\t$http_user_agent';
+access_log /var/log/nginx/indexradar.access.log indexradar_tsv;
+```
+
+Tracked crawler categories (30+ User-Agent patterns):
+- **AI Search & LLM Crawlers (`ai`)**: OAI-SearchBot, ChatGPT-User, GPTBot, PerplexityBot, Perplexity-User, Claude-SearchBot, Claude-User, ClaudeBot, Anthropic-AI, Google-Extended, Applebot-Extended, Meta-ExternalAgent, Amazonbot, CCBot, Cohere-AI, DeepSeekBot, YouBot.
+- **Global Search Engines (`search_global`)**: Googlebot, GoogleOther, Bingbot, Applebot, YandexBot, DuckDuckBot, Naver Yeti.
+- **China Search Engines (`search_cn`)**: Baiduspider, Bytespider, YisouSpider, SogouSpider, 360Spider, PetalBot, Shenma.
+
+---
+
+## 4. Official Google Search Console & Bing Webmaster Integration
+
+- **Bing Webmaster API**: Paste one Bing Webmaster API Key in the UI; IndexRadar automatically fetches daily clicks/impressions, Top Queries, Top Pages, and index/crawl error snapshots across all verified properties.
+- **Google Search Console API**:
+  - Direct or outbound HTTP proxy mode (`gsc_proxy_url`) using a Google Cloud Service Account JSON.
+  - **Bridge Mode** (`scripts/sync_gsc_local.py`): Run locally or on GitHub Actions Cron to query `searchAnalytics/query` (90-day daily + 28-day query/page + sitemaps) and push to `POST /api/search-console/gsc/ingest` authenticated via `X-SC-Ingest-Token`.
+- **CTR Opportunity Radar**: Automatically surfaces queries with `impressions >= 10` and `CTR < 3.5%` so operators know exactly which titles/descriptions or dedicated landing pages to optimize next.
+
+---
+
+## 5. Active Indexing & RAG-GEO Visibility Probing
+
+- **IndexNow Push**: Extracts URLs from each site's `sitemap.xml` and submits batches to `https://api.indexnow.org/indexnow` (covers Bing, Yandex, Naver, Seznam) on demand or weekly via APScheduler.
+- **Baidu Push API**: Cursor-based daily rotation (`baidu_push_cursor`) that automatically adapts to 10-URL/day personal ICP quotas and scales up automatically when quotas increase.
+- **RAG-GEO Citation Probing**: Separates `brand` vs. `non_brand` monitoring queries, fetches live Bing search context, and queries any OpenAI-compatible LLM (DeepSeek, OpenAI, OpenRouter, etc.) to measure actual domain citation rates.
+
+---
+
+## 6. Optional Umami Traffic Attribution
+
+IndexRadar runs completely standalone by default (`UMAMI_DB_URL` blank). When connected read-only to an existing Umami PostgreSQL database (`docker-compose.with-umami.yml`), it attributes human visitors across CN vs. Overseas regions and detects AI referrals from ChatGPT (`chatgpt.com`), Perplexity (`perplexity.ai`), Claude (`claude.ai`), Gemini, Copilot, Kimi, DeepSeek, Doubao, Yuanbao, Metaso, Phind, and Grok.
+
+---
+
+## 7. Quick Start
+
+```bash
+git clone https://github.com/nghqqa/indexradar.git
+cd indexradar
+cp .env.example .env
+# Edit ADMIN_PASSWORD, SESSION_SECRET, POSTGRES_PASSWORD (and optional SEED_SITES)
+mkdir -p logs
+docker compose up -d --build
+```
+
+Default port: `http://127.0.0.1:8790`.

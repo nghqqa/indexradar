@@ -26,4 +26,6 @@ jobs:
           PYTHONPATH=backend python -c "import config, db, auditor, log_parser, umami_service, growth_service, search_console_service, main; print('All modules imported cleanly')"
 
       - name: Validate docker-compose.yml
-        run: docker compose --env-file .env.example config -q
+        run: |
+          cp .env.example .env
+          docker compose config -q
