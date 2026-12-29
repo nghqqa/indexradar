@@ -2,7 +2,7 @@
 
 **轻量级自托管多站点 SEO & GEO（AI 搜索优化）巡检、爬虫雷达与收录增长控制台 —— 单容器仅占约 55 MiB 内存，1–2 GB 轻量云 VPS 轻松运行。**
 
-[项目官网](https://radar.nghqqa.cn/zh/) · [English Site](https://radar.nghqqa.cn/) · [English README](./README.md) · [简体中文](./README_CN.md)
+[**在线体验 Demo（免登录只读）**](https://radar.nghqqa.cn/demo/?lang=zh) · [项目官网](https://radar.nghqqa.cn/zh/) · [English Site](https://radar.nghqqa.cn/) · [English README](./README.md) · [简体中文](./README_CN.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f172a.svg)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2563eb.svg)](https://www.python.org/)
