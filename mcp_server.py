@@ -30,10 +30,12 @@ from urllib.parse import urlparse
 REPO_ROOT = Path(__file__).resolve().parent
 SKILL_SCRIPTS_DIR = REPO_ROOT / "skills" / "indexradar-seo-geo-audit" / "scripts"
 
-if SKILL_SCRIPTS_DIR.is_dir() and str(SKILL_SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SKILL_SCRIPTS_DIR))
-
-import audit_site  # noqa: E402
+try:
+    from . import audit_site  # installed package mode (uvx / pip)
+except ImportError:
+    if SKILL_SCRIPTS_DIR.is_dir() and str(SKILL_SCRIPTS_DIR) not in sys.path:
+        sys.path.insert(0, str(SKILL_SCRIPTS_DIR))
+    import audit_site  # noqa: E402
 
 SERVER_NAME = "indexradar"
 SERVER_VERSION = "1.0.0"
@@ -57,6 +59,11 @@ SERVER_INSTRUCTIONS = (
     "(HTML, Astro, Vite, Next.js, Docs) to audit without network access.\n"
     "5. Crawler log radar: call `seo_bot_log_summary` on a local Nginx access log (standard Combined or IndexRadar TSV) "
     "to inspect AI bot vs. search bot volume, 2xx/3xx/4xx/5xx health, and top crawler error paths.\n\n"
+    "Fallback & troubleshooting guidance:\n"
+    "- If a live URL check fails due to a local TUN Fake-IP proxy (`198.18.0.0/15`, e.g., Clash/Mihomo/Surge), "
+    "explain the cause to the user and suggest setting `HTTP_PROXY`/`HTTPS_PROXY` or `INDEXRADAR_ALLOW_FAKE_IP=1`.\n"
+    "- If live fetching is blocked by a WAF or offline network and the user has local source/build files, "
+    "offer `seo_audit_local_repo` as an offline fallback.\n\n"
     "All tools are strictly read-only and never modify files, execute shell commands, or read environment secrets."
 )
 

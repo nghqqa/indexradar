@@ -12,6 +12,18 @@
 
 ---
 
+## 30 秒选型指南：我该用哪种方式？
+
+IndexRadar 既可以**免部署直接接进你的 AI 客户端**，也可以**自托管成 7×24 监控控制台**：
+
+| 你的目标 | 推荐方式 | 上手耗时 |
+| :--- | :--- | :--- |
+| **直接在 Claude Code / Cursor / Antigravity / Codex 里做网站体检、竞品对比、透视 `robots.txt`/`llms.txt`、离线审计本地项目或分析 Nginx 爬虫日志** | [**MCP Server（`mcp_server.py`）**](#mcp-servermcp_serverpy) | **~10 秒**（`uvx` 免克隆、无需数据库） |
+| **给 AI 编程助手加载 14 项评分细则与即用修复模板（`robots.txt`、`llms.txt`、JSON-LD、IndexNow）** | [**AI Agent Skill（`SKILL.md`）**](#ai-agent-skillskillmd) | **~30 秒**（无需数据库） |
+| **部署 7×24 多站点 SEO & GEO 控制台（定时巡检、Nginx 爬虫雷达、GSC/Bing 数据、IndexNow/百度推送）** | [**Docker Compose 自托管面板**](#一分钟-docker-compose-快速启动) | **~1 分钟**（Nginx / GSC / Umami 均为可选） |
+
+---
+
 ## 控制台界面预览（脱敏演示数据）
 
 | 14 项 SEO & GEO 评分矩阵 | 搜索 & AI 爬虫雷达 |
@@ -78,7 +90,7 @@ docker compose up -d --build
 
 ---
 
-## 配置 Nginx 开启搜索 & AI 爬虫雷达
+## 配置 Nginx 开启搜索 & AI 爬虫雷达（可选）
 
 在宿主机 Nginx 的 `http { ... }` 块中加入 [`deploy/nginx-indexradar.conf`](./deploy/nginx-indexradar.conf) 中的 TSV 日志格式：
 
@@ -94,7 +106,7 @@ access_log /var/log/nginx/indexradar.access.log indexradar_tsv;
 
 ---
 
-## 接入 Google Search Console（支持国内服务器桥接）
+## 接入 Google Search Console（可选，支持国内服务器桥接）
 
 如果部署机器位于中国大陆无法直连 `googleapis.com`，除了在面板配置海外代理外，也可以在本机或 GitHub Actions 定时任务中运行内置桥接脚本 [`scripts/sync_gsc_local.py`](./scripts/sync_gsc_local.py)：
 
@@ -111,12 +123,15 @@ python scripts/sync_gsc_local.py \
 
 ## MCP Server（`mcp_server.py`）
 
-仓库内置零第三方依赖的 **Model Context Protocol（MCP）服务端**（仅需 Python 3.10+ 标准库，无需 `pip install`），可直接接入 **Claude Code / Cursor / Codex / Antigravity / Windsurf / Claude Desktop**（完整配置与用法见 [`docs/mcp.md`](./docs/mcp.md#简体中文)）：
+仓库内置零第三方依赖的 **Model Context Protocol（MCP）服务端**（无需 Docker、PostgreSQL 或 `pip install`），可直接接入 **Claude Code / Cursor / Codex / Antigravity / Windsurf / Claude Desktop**（完整配置、Docker 挂载与常见报错排查见 [`docs/mcp.md`](./docs/mcp.md#简体中文)）：
 
 ```bash
-# Claude Code 一行接入（macOS/Linux 用 python3，Windows 用 python）
-claude mcp add indexradar -s user -- python3 /你的路径/indexradar/mcp_server.py
-claude mcp add indexradar -s user -- python E:/indexradar/mcp_server.py
+# 方式 1（推荐）：uvx 免克隆一行接入（自动管理 Python 3.10+ 环境）
+claude mcp add indexradar -s user -- uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp
+
+# 方式 2：从本地克隆直接运行（仅需 Python 3.10+ 标准库）
+claude mcp add indexradar -s user -- python3 /你的路径/indexradar/mcp_server.py  # macOS / Linux
+claude mcp add indexradar -s user -- python E:/indexradar/mcp_server.py           # Windows
 ```
 
 Docker / Glama 容器化部署请使用独立的非 root **`Dockerfile.mcp`**（根目录 `Dockerfile` 仍用于 Web Dashboard）。内置 5 个纯只读工具：`seo_geo_audit`（14 项 SEO+GEO 实时体检）、`seo_geo_compare`（2–5 站并发横向对比）、`seo_inspect_asset`（透视 `robots.txt`/`sitemap.xml`/`llms.txt`/Markdown 协商）、`seo_audit_local_repo`（本地项目离线体检）与 `seo_bot_log_summary`（Nginx AI 爬虫日志统计）。

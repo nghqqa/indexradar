@@ -1,0 +1,60 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "indexradar-mcp"
+version = "1.0.0"
+description = "Zero-dependency 14-point SEO & GEO (AI Search) audit & Nginx AI crawler log MCP server"
+readme = "docs/mcp.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [{ name = "nghqqa" }]
+keywords = [
+  "mcp",
+  "model-context-protocol",
+  "seo",
+  "geo",
+  "ai-search",
+  "llms-txt",
+  "robots-txt",
+  "sitemap",
+  "nginx",
+  "crawler",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://radar.nghqqa.cn/"
+Repository = "https://github.com/nghqqa/indexradar"
+Documentation = "https://github.com/nghqqa/indexradar/blob/main/docs/mcp.md"
+
+[project.scripts]
+indexradar-mcp = "indexradar_mcp.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["indexradar_mcp"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"mcp_server.py" = "indexradar_mcp/server.py"
+"skills/indexradar-seo-geo-audit/scripts/audit_site.py" = "indexradar_mcp/audit_site.py"
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/pyproject.toml",
+  "/LICENSE",
+  "/docs/mcp.md",
+  "/mcp_server.py",
+  "/indexradar_mcp/__init__.py",
+  "/skills/indexradar-seo-geo-audit/scripts/audit_site.py",
+]

@@ -16,13 +16,38 @@
 
 ### Quick Setup
 
+#### Option 1: Zero-Clone Quick Start with `uvx` (Recommended)
+
+No `git clone`, no manual file paths, and `uvx` automatically handles Python 3.10+ even if your system default Python is older:
+
+**Claude Code (CLI):**
+
+```bash
+claude mcp add indexradar -s user -- uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp
+```
+
+**Cursor / Windsurf / Claude Desktop / Antigravity (`mcpServers` JSON):**
+
+```json
+{
+  "mcpServers": {
+    "indexradar": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/nghqqa/indexradar.git", "indexradar-mcp"]
+    }
+  }
+}
+```
+
+#### Option 2: Run from a Local Clone (No `uv` Needed, Python 3.10+ Stdlib Only)
+
 Clone the repository once:
 
 ```bash
 git clone https://github.com/nghqqa/indexradar.git
 ```
 
-#### Claude Code (CLI)
+**Claude Code (CLI):**
 
 ```bash
 # macOS / Linux
@@ -32,7 +57,7 @@ claude mcp add indexradar -s user -- python3 /absolute/path/to/indexradar/mcp_se
 claude mcp add indexradar -s user -- python C:/path/to/indexradar/mcp_server.py
 ```
 
-#### Cursor / Windsurf / Claude Desktop / Antigravity (`mcpServers` JSON)
+**Cursor / Windsurf / Claude Desktop / Antigravity (`mcpServers` JSON):**
 
 Add the following entry to your client's MCP configuration file (use `python3` on macOS/Linux, or `python` on Windows):
 
@@ -47,7 +72,7 @@ Add the following entry to your client's MCP configuration file (use `python3` o
 }
 ```
 
-> **Windows users**: Use `"command": "python"`, replace the script path with `"C:/path/to/indexradar/mcp_server.py"` (or `"C:\\path\\to\\indexradar\\mcp_server.py"`), and ensure Python 3.10+ is active.
+> **Windows users**: Use `"command": "python"`, replace the script path with `"C:/path/to/indexradar/mcp_server.py"` (or `"C:\\path\\to\\indexradar\\mcp_server.py"`), and verify `python --version` is **3.10+**.
 
 Verify the server starts cleanly:
 
@@ -56,7 +81,7 @@ python3 /absolute/path/to/indexradar/mcp_server.py --version   # macOS / Linux
 python /absolute/path/to/indexradar/mcp_server.py --version    # Windows
 ```
 
-#### Docker & Glama Deployment (`Dockerfile.mcp`)
+#### Option 3: Docker & Glama Deployment (`Dockerfile.mcp`)
 
 The repository root `Dockerfile` builds the **FastAPI Web Dashboard** (`uvicorn main:app --port 8790`). For MCP stdio hosting and **Glama** submissions, use the dedicated zero-dependency **`Dockerfile.mcp`** (runs as a non-root user on `python:3.11-slim` and copies only `mcp_server.py` and `skills/indexradar-seo-geo-audit/scripts/audit_site.py`):
 
@@ -65,7 +90,7 @@ docker build -f Dockerfile.mcp -t indexradar-mcp .
 docker run --rm -i indexradar-mcp
 ```
 
-In `mcpServers` JSON:
+In `mcpServers` JSON (3 live web tools work out of the box):
 
 ```json
 {
@@ -78,7 +103,33 @@ In `mcpServers` JSON:
 }
 ```
 
+> **Using local tools (`seo_audit_local_repo` / `seo_bot_log_summary`) inside Docker**: A container cannot see host files unless you mount them read-only with `-v`. For example:
+>
+> ```json
+> {
+>   "mcpServers": {
+>     "indexradar": {
+>       "command": "docker",
+>       "args": [
+>         "run", "--rm", "-i",
+>         "-v", "/path/to/your-site:/workspace:ro",
+>         "-v", "/var/log/nginx:/var/log/nginx:ro",
+>         "indexradar-mcp"
+>       ]
+>     }
+>   }
+> }
+> ```
+>
+> Then pass `/workspace` or `/var/log/nginx/indexradar.access.log` as the tool path.
+
 > **Glama listing note**: `glama.json` follows `https://glama.ai/mcp/schemas/server.json` (which only accepts `maintainers`). When configuring the Docker build in Glama's admin dashboard, explicitly point the Dockerfile path to **`Dockerfile.mcp`** rather than the root `Dockerfile`.
+
+#### Ask Your AI Agent to Install It
+
+Paste this directly into Claude Code, Cursor, Codex, or Antigravity:
+
+> *"Install the IndexRadar MCP server (`https://github.com/nghqqa/indexradar`) for my MCP client. Prefer `uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp` if `uvx` is available, otherwise clone the repo and wire `mcp_server.py` with Python 3.10+. Verify with `--version` and run a quick `seo_geo_audit` on `https://example.com`."*
 
 ### Available Tools (5 Read-Only Tools)
 
@@ -98,6 +149,15 @@ In `mcpServers` JSON:
 - *"Run an offline SEO & GEO audit on `./dist` for domain `docs.example.com` before I deploy."*
 - *"Summarize AI crawler traffic and 4xx/5xx errors in `/var/log/nginx/indexradar.access.log`."*
 
+### Troubleshooting
+
+| Symptom | Cause | Fix |
+| :--- | :--- | :--- |
+| `Blocked host '...' resolving to Fake-IP '198.18.x.x'` | Local TUN Fake-IP proxy (Clash / Mihomo / Surge / Sing-box) resolves public domains to `198.18.0.0/15`. | Prefer setting `HTTP_PROXY` / `HTTPS_PROXY`, or add `"env": {"INDEXRADAR_ALLOW_FAKE_IP": "1"}` to your `mcpServers` entry (narrowly allows `198.18.0.0/15` while keeping localhost & cloud metadata blocked). |
+| Syntax error or `TypeError` on startup | Default `python` is older than 3.10 (common with system or older Conda environments). | Switch to `uvx` (Option 1), or point `"command"` to Python 3.10+ (`python3.11` / full executable path). Check with `python --version`. |
+| `Directory does not exist` / `Log file does not exist` under Docker | Docker containers are isolated from the host filesystem by default. | Add `-v /host/path:/workspace:ro` to `docker run` args and pass the container path (`/workspace`). |
+| Live audit blocked by WAF / no outbound internet | Target site challenges bots or your environment is offline. | Run `seo_audit_local_repo` against your local build output (`./dist`, `./out`, `./public`, etc.). |
+
 ---
 
 <a id="简体中文"></a>
@@ -112,13 +172,38 @@ In `mcpServers` JSON:
 
 ### 快速接入
 
+#### 方式 1：用 `uvx` 免克隆一行接入（推荐）
+
+无需 `git clone`、无需手写路径，且 `uvx` 会自动管理 Python 3.10+ 环境（即使本机默认是 Python 3.9 也能直接用）：
+
+**Claude Code（命令行）：**
+
+```bash
+claude mcp add indexradar -s user -- uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp
+```
+
+**Cursor / Windsurf / Claude Desktop / Antigravity（`mcpServers` JSON 配置）：**
+
+```json
+{
+  "mcpServers": {
+    "indexradar": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/nghqqa/indexradar.git", "indexradar-mcp"]
+    }
+  }
+}
+```
+
+#### 方式 2：从本地克隆直接运行（无需 `uv`，仅需 Python 3.10+ 标准库）
+
 先克隆仓库：
 
 ```bash
 git clone https://github.com/nghqqa/indexradar.git
 ```
 
-#### Claude Code（命令行一行接入）
+**Claude Code（命令行）：**
 
 ```bash
 # macOS / Linux
@@ -128,7 +213,7 @@ claude mcp add indexradar -s user -- python3 /你的路径/indexradar/mcp_server
 claude mcp add indexradar -s user -- python E:/indexradar/mcp_server.py
 ```
 
-#### Cursor / Windsurf / Claude Desktop / Antigravity（`mcpServers` JSON 配置）
+**Cursor / Windsurf / Claude Desktop / Antigravity（`mcpServers` JSON 配置）：**
 
 在对应客户端的 MCP 配置文件中加入（macOS/Linux 用 `python3`，Windows 用 `python`）：
 
@@ -143,7 +228,7 @@ claude mcp add indexradar -s user -- python E:/indexradar/mcp_server.py
 }
 ```
 
-> **Windows 用户提示**：将 `command` 改为 `"python"`，路径替换为正斜杠形式（如 `"E:/indexradar/mcp_server.py"`），并确保为 Python 3.10+。
+> **Windows 用户提示**：将 `command` 改为 `"python"`，路径替换为正斜杠形式（如 `"E:/indexradar/mcp_server.py"`），并用 `python --version` 确认版本 **>= 3.10**。
 
 验证本地可正常启动：
 
@@ -152,7 +237,7 @@ python3 /你的路径/indexradar/mcp_server.py --version   # macOS / Linux
 python /你的路径/indexradar/mcp_server.py --version    # Windows
 ```
 
-#### Docker 与 Glama 收录部署（`Dockerfile.mcp`）
+#### 方式 3：Docker 与 Glama 收录部署（`Dockerfile.mcp`）
 
 仓库根目录的 `Dockerfile` 用于构建 **FastAPI Web Dashboard**（`uvicorn main:app --port 8790`）。MCP 容器化运行与提报 **Glama** 时，请使用独立的零依赖 **`Dockerfile.mcp`**（基于 `python:3.11-slim`，非 root 用户运行，仅打包 `mcp_server.py` 与 `skills/indexradar-seo-geo-audit/scripts/audit_site.py`）：
 
@@ -161,7 +246,7 @@ docker build -f Dockerfile.mcp -t indexradar-mcp .
 docker run --rm -i indexradar-mcp
 ```
 
-在 `mcpServers` JSON 中通过 Docker 启动：
+在 `mcpServers` JSON 中通过 Docker 启动（3 个在线审计工具开箱即用）：
 
 ```json
 {
@@ -174,7 +259,33 @@ docker run --rm -i indexradar-mcp
 }
 ```
 
+> **在 Docker 模式下使用本地工具（`seo_audit_local_repo` / `seo_bot_log_summary`）**：容器默认看不到宿主机文件，需要通过 `-v` 以只读模式挂载目录，例如：
+>
+> ```json
+> {
+>   "mcpServers": {
+>     "indexradar": {
+>       "command": "docker",
+>       "args": [
+>         "run", "--rm", "-i",
+>         "-v", "/你的网站目录:/workspace:ro",
+>         "-v", "/var/log/nginx:/var/log/nginx:ro",
+>         "indexradar-mcp"
+>       ]
+>     }
+>   }
+> }
+> ```
+>
+> 调用工具时传入容器内路径 `/workspace` 或 `/var/log/nginx/indexradar.access.log` 即可。
+
 > **Glama 提报说明**：`glama.json` 遵循 `https://glama.ai/mcp/schemas/server.json`（仅允许 `maintainers` 字段）。在 Glama 后台配置镜像构建时，请明确指定 Dockerfile 路径为 **`Dockerfile.mcp`**，不要使用根目录的 Web Dashboard `Dockerfile`。
+
+#### 让 AI 帮你一键安装
+
+直接把下面这句话发给 Claude Code、Cursor、Codex 或 Antigravity：
+
+> 「帮我把 IndexRadar MCP Server（`https://github.com/nghqqa/indexradar`）接入当前客户端：如果本机有 `uvx`，直接配置 `uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp`；否则克隆仓库并用 Python 3.10+ 接入 `mcp_server.py`。配置完成后验证 `--version`，并对 `https://example.com` 跑一次 `seo_geo_audit` 确认可用。」
 
 ### 工具清单（5 个只读工具）
 
@@ -193,3 +304,12 @@ docker run --rm -i indexradar-mcp
 - 「帮我查一下 `https://example.com` 的 `robots.txt` 和 `llms.txt`，看看有没有误拦 GPTBot 或 ClaudeBot。」
 - 「发版前先离线审计一下我本地的 `./dist` 目录，域名按 `docs.example.com` 算。」
 - 「分析一下这份 Nginx 日志 `/var/log/nginx/indexradar.access.log`，重点看 AI 爬虫抓取情况和 4xx/5xx 报错。」
+
+### 常见问题排查（Troubleshooting）
+
+| 现象 | 原因 | 解决方法 |
+| :--- | :--- | :--- |
+| 报错 `resolving to Fake-IP '198.18.x.x'` | 开启了 Clash / Mihomo / Surge / Sing-box 的 TUN Fake-IP 模式，公网域名被解析到 `198.18.0.0/15`。 | 优先配置 `HTTP_PROXY` / `HTTPS_PROXY`，或在 `mcpServers` 里增加 `"env": {"INDEXRADAR_ALLOW_FAKE_IP": "1"}`（仅精准放行 `198.18.0.0/15`，仍拦截本机回环与云元数据地址）。 |
+| 启动报语法错误或 `TypeError` | 系统默认 `python` 版本低于 3.10（常见于旧版 Conda 或系统 Python）。 | 改用 `uvx`（方式 1），或在 `"command"` 中显式指定 Python 3.10+ 路径（用 `python --version` 自检）。 |
+| Docker 模式下报目录或日志文件不存在 | 容器默认无法读取宿主机文件系统。 | 在 `docker run` 参数里加 `-v /宿主机路径:/workspace:ro`，并在调用工具时传容器内路径 `/workspace`。 |
+| 线上抓取被 WAF 拦截或无外网环境 | 目标站拦截爬虫或处于离线环境。 | 改用 `seo_audit_local_repo` 直接离线审计本地构建目录（如 `./dist`、`./out`、`./public`）。 |

@@ -12,6 +12,18 @@
 
 ---
 
+## Choose Your Way (30-Second Guide)
+
+Use IndexRadar standalone in your AI coding assistant (zero deployment), or self-host the full 24/7 console:
+
+| Goal | Best Option | Setup Time |
+| :--- | :--- | :--- |
+| **Audit any live URL, compare competitors, inspect `robots.txt`/`llms.txt`, check local repos, or summarize Nginx bot logs directly in Claude Code / Cursor / Antigravity / Codex** | [**MCP Server (`mcp_server.py`)**](#mcp-server-mcp_serverpy) | **~10 sec** (`uvx`, no clone or DB needed) |
+| **Load the 14-point rubric + ready-to-paste fix templates (`robots.txt`, `llms.txt`, JSON-LD, IndexNow) into an AI coding agent** | [**AI Agent Skill (`SKILL.md`)**](#ai-agent-skill-skillmd) | **~30 sec** (no DB needed) |
+| **Run a 24/7 multi-site SEO & GEO dashboard with scheduled audits, live Nginx AI crawler radar, GSC/Bing analytics, and IndexNow/Baidu pushes** | [**Self-Hosted Console (Docker Compose)**](#quick-start-1-minute-with-docker-compose) | **~1 min** (Nginx / GSC / Umami are all optional) |
+
+---
+
 ## Screenshots
 
 | 14-Point SEO & GEO Audit Matrix | Search & AI Bot Radar |
@@ -47,7 +59,7 @@ Traditional SEO dashboards only look at classic Google keywords. In 2026, indie 
 | **IndexNow & Baidu Push Engine** | One-click or scheduled Sitemap URL submission to IndexNow (Bing/Yandex/Naver/Seznam) and Baidu Push API with automatic cursor rotation under daily quotas. |
 | **GEO Citation Probing** | Tracks Brand vs. Non-Brand queries across Bing Web search and RAG-grounded LLM answers (DeepSeek / OpenAI-compatible API). |
 | **Optional Umami Traffic Bridge** | Optionally connects read-only to your existing Umami PostgreSQL database to correlate AI referrals (ChatGPT, Perplexity, Claude, DeepSeek, Kimi, etc.) and CN vs. Overseas traffic. |
-| **Ultra-Lightweight & Bilingual UI** | FastAPI + vanilla ES modules + ECharts + PostgreSQL 16; built-in **EN / 中文** auto-detected interface with one-click switcher; app container runs at **~55 MiB RAM** (`mem_limit: 128m`). |
+| **Ultra-Lightweight & Bilingual UI** | FastAPI + vanilla ES modules + ECharts + PostgreSQL 16; built-in **EN / 中文** auto-detected interface with one-click switcher; app container runs at **~55 MiB RAM** (`mem_limit: 192m`). |
 
 ---
 
@@ -105,7 +117,7 @@ Open `http://127.0.0.1:8790` (or reverse-proxy it behind HTTPS using [`deploy/ng
 
 ---
 
-## Enabling the Search & AI Bot Radar (Nginx)
+## Enabling the Search & AI Bot Radar (Nginx, Optional)
 
 Add the structured TSV log format from [`deploy/nginx-indexradar.conf`](./deploy/nginx-indexradar.conf) inside your Nginx `http { ... }` block:
 
@@ -121,7 +133,7 @@ Then set `HOST_NGINX_LOG_DIR=/var/log/nginx` in `.env` and reload Nginx (`nginx 
 
 ---
 
-## Connecting Google Search Console & Bing Webmaster
+## Connecting Google Search Console & Bing Webmaster (Optional)
 
 1. **Bing Webmaster Tools**: Generate an API key in Bing Webmaster (`Settings -> API Access`) and paste it in the **Search Performance (GSC/Bing)** tab. One key automatically syncs all verified properties.
 2. **Google Search Console**:
@@ -141,15 +153,18 @@ python scripts/sync_gsc_local.py \
 
 ## MCP Server (`mcp_server.py`)
 
-Connect IndexRadar directly to **Claude Code, Cursor, Codex, Antigravity, Windsurf, or Claude Desktop** via the bundled, zero-dependency **Model Context Protocol (MCP)** server ([full guide](./docs/mcp.md)):
+Connect IndexRadar directly to **Claude Code, Cursor, Codex, Antigravity, Windsurf, or Claude Desktop** via the bundled, zero-dependency **Model Context Protocol (MCP)** server — no Docker, PostgreSQL, or `pip install` required ([full guide & troubleshooting](./docs/mcp.md)):
 
 ```bash
-# Claude Code (one-liner, Python 3.10+ stdlib only, no pip install needed)
+# Option 1 (Recommended): Zero-clone one-liner via uvx (auto-manages Python 3.10+)
+claude mcp add indexradar -s user -- uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp
+
+# Option 2: Run directly from a local git clone (Python 3.10+ stdlib only)
 claude mcp add indexradar -s user -- python3 /absolute/path/to/indexradar/mcp_server.py  # macOS / Linux
 claude mcp add indexradar -s user -- python C:/path/to/indexradar/mcp_server.py           # Windows
 ```
 
-For Docker / Glama hosting, use the standalone non-root **`Dockerfile.mcp`** (the root `Dockerfile` is reserved for the Web Dashboard). Exposes 5 strictly read-only tools: `seo_geo_audit`, `seo_geo_compare`, `seo_inspect_asset`, `seo_audit_local_repo`, and `seo_bot_log_summary`. See [`docs/mcp.md`](./docs/mcp.md) for JSON configs, parameters, and example prompts.
+For Docker / Glama hosting, use the standalone non-root **`Dockerfile.mcp`** (the root `Dockerfile` is reserved for the Web Dashboard). Exposes 5 strictly read-only tools: `seo_geo_audit`, `seo_geo_compare`, `seo_inspect_asset`, `seo_audit_local_repo`, and `seo_bot_log_summary`. See [`docs/mcp.md`](./docs/mcp.md) for JSON configs, Docker `-v` mounts, Clash/Mihomo Fake-IP setup, and example prompts.
 
 ---
 

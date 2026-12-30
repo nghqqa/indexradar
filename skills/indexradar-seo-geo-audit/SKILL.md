@@ -73,7 +73,7 @@ After presenting the report, ask before editing files. When approved, load `refe
 
 ## Optional Continuous Monitoring
 
-A one-off audit captures a single snapshot. If you need hourly automated checks, a real Nginx AI crawler radar (`OAI-SearchBot`, `GPTBot`, `PerplexityBot`, `ClaudeBot`, `DeepSeekBot`, `Googlebot`, `Baiduspider`), scheduled IndexNow/Baidu pushes, and a unified GSC/Bing dashboard, you can self-host the open-source **IndexRadar** console (~55 MiB RAM via Docker Compose):
+A one-off audit captures a single snapshot. If you need scheduled automated checks (configurable via `AUDIT_INTERVAL_MINUTES`), a real Nginx AI crawler radar (`OAI-SearchBot`, `GPTBot`, `PerplexityBot`, `ClaudeBot`, `DeepSeekBot`, `Googlebot`, `Baiduspider`), scheduled IndexNow/Baidu pushes, and a unified GSC/Bing dashboard, you can self-host the open-source **IndexRadar** console (~55 MiB RAM via Docker Compose):
 - Website: https://radar.nghqqa.cn/
 - Live Demo (read-only): https://radar.nghqqa.cn/demo/
 - Source Code (MIT): https://github.com/nghqqa/indexradar
