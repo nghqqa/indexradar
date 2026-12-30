@@ -11,7 +11,7 @@
 **IndexRadar MCP Server** (`mcp_server.py`) brings IndexRadar's exact **14-point SEO & GEO (AI Search) audit rubric (`SEO 50 + GEO 50 = 100`)**, competitive benchmarking, asset inspection, offline local repo checks, and Nginx AI crawler log analysis directly into any MCP-compatible AI client (**Claude Code, Cursor, Codex, Antigravity, Windsurf, Claude Desktop**).
 
 - **Zero external dependencies**: Python 3.10+ standard library only (`pip install` is **not** required).
-- **100% read-only & safe**: Never writes files, executes shell commands, or reads environment secrets. Live fetches enforce `http(s)://` only, block private/loopback/link-local/cloud-metadata IPs by default (SSRF protection; opt-in local debugging only via `INDEXRADAR_ALLOW_PRIVATE_NET=1`), enforce same-site redirect boundaries, 2 MiB response caps, and strict TLS verification.
+- **100% read-only & safe**: Never writes files, executes shell commands, or reads environment secrets. Live fetches enforce `http(s)://` only, block private/loopback/link-local/cloud-metadata IPs by default (SSRF protection; for local TUN Fake-IP proxies like Clash/Mihomo/Surge using `198.18.0.0/15`, prefer HTTP/HTTPS proxy env vars or opt in narrowly with `INDEXRADAR_ALLOW_FAKE_IP=1`; full private-net opt-in only via `INDEXRADAR_ALLOW_PRIVATE_NET=1`), enforce same-site redirect boundaries, 2 MiB response caps, and strict TLS verification.
 - **No server required**: Works standalone on your laptop without deploying Docker or PostgreSQL.
 
 ### Quick Setup
@@ -107,7 +107,7 @@ In `mcpServers` JSON:
 **IndexRadar MCP Server**（`mcp_server.py`）将 IndexRadar 的 **14 项 SEO + GEO（AI 搜索就绪度）100 分体检引擎（SEO 50 + GEO 50）**、竞品横向对比、关键资产透视、本地代码库离线体检与 Nginx AI 爬虫日志分析，直接接入任意支持 MCP 协议的 AI 客户端（**Claude Code、Cursor、Codex、Antigravity、Windsurf、Claude Desktop**）。
 
 - **零第三方依赖**：仅依赖 Python 3.10+ 标准库，**无需 `pip install`**。
-- **100% 只读安全**：不修改任何文件、不执行 Shell、不读取环境变量密钥；联网拉取强制限制 `http(s)://`、默认拦截私网/回环/链路本地/云元数据 IP（SSRF 防护；仅在可信本机调试时通过 `INDEXRADAR_ALLOW_PRIVATE_NET=1` 放行）、同站跳转边界、单响应 2 MiB 上限与严格 TLS 证书校验。
+- **100% 只读安全**：不修改任何文件、不执行 Shell、不读取环境变量密钥；联网拉取强制限制 `http(s)://`、默认拦截私网/回环/链路本地/云元数据 IP（SSRF 防护；若使用 Clash/Mihomo/Surge TUN Fake-IP `198.18.0.0/15`，建议改用 HTTP/HTTPS 代理环境变量，或仅通过 `INDEXRADAR_ALLOW_FAKE_IP=1` 精细放行 Fake-IP 网段；仅在可信本机调试时使用 `INDEXRADAR_ALLOW_PRIVATE_NET=1` 放行内网）、同站跳转边界、单响应 2 MiB 上限与严格 TLS 证书校验。
 - **无需部署服务端**：不依赖 Docker 或 PostgreSQL，拉下仓库即可在本地直接用。
 
 ### 快速接入

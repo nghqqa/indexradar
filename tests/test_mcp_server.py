@@ -386,7 +386,12 @@ class TestIndexRadarMcpTools(unittest.TestCase):
             return {"status": 200, "url": url, "ms": 30, "headers": {"content-type": "text/html"}, "text": SAMPLE_HTML, "error": None}
 
         mock_fetch.side_effect = _fake_fetch
-        result = mcp_server.audit_site.audit_url("https://example.com/zh/?ref=test#section")
+        with patch.object(
+            mcp_server.audit_site.socket,
+            "getaddrinfo",
+            return_value=[(2, 1, 6, "", ("93.184.216.34", 443))],
+        ):
+            result = mcp_server.audit_site.audit_url("https://example.com/zh/?ref=test#section")
         self.assertEqual(result["url"], "https://example.com/zh/?ref=test")
         self.assertIn("https://example.com/zh/?ref=test", requested_urls)
         self.assertIn("https://example.com/robots.txt", requested_urls)
@@ -422,6 +427,48 @@ class TestIndexRadarMcpTools(unittest.TestCase):
         with patch.dict(os.environ, {"INDEXRADAR_ALLOW_PRIVATE_NET": "1"}, clear=False):
             scheme, host, origin, port = mcp_server.audit_site.validate_target_url("http://127.0.0.1:8080/health")
             self.assertEqual((scheme, host, origin, port), ("http", "127.0.0.1", "http://127.0.0.1:8080", 8080))
+
+        # Fake-IP (198.18.0.0/15) gives proxy-specific message and can be opted in without allowing 127.0.0.1
+        with patch.dict(
+            os.environ,
+            {"INDEXRADAR_ALLOW_PRIVATE_NET": "", "INDEXRADAR_ALLOW_FAKE_IP": ""},
+            clear=False,
+        ):
+            fake_ip_info = [(2, 1, 6, "", ("198.18.2.209", 443))]
+            with patch.object(mcp_server.audit_site.socket, "getaddrinfo", return_value=fake_ip_info):
+                with self.assertRaises(ValueError) as ctx:
+                    mcp_server.audit_site._assert_public_host("www.example.com", 443, resolve_dns=True)
+            self.assertIn("INDEXRADAR_ALLOW_FAKE_IP=1", str(ctx.exception))
+            self.assertIn("198.18.0.0/15", str(ctx.exception))
+
+        with patch.dict(
+            os.environ,
+            {"INDEXRADAR_ALLOW_PRIVATE_NET": "", "INDEXRADAR_ALLOW_FAKE_IP": "1"},
+            clear=False,
+        ):
+            fake_ip_info = [(2, 1, 6, "", ("198.18.2.209", 443))]
+            with patch.object(mcp_server.audit_site.socket, "getaddrinfo", return_value=fake_ip_info):
+                mcp_server.audit_site._assert_public_host("www.example.com", 443, resolve_dns=True)
+            # Loopback and metadata remain blocked even when Fake-IP is allowed
+            with self.assertRaises(ValueError):
+                mcp_server.audit_site.validate_target_url("http://127.0.0.1/")
+            with self.assertRaises(ValueError):
+                mcp_server.audit_site.validate_target_url("http://169.254.169.254/")
+
+        # http:// and https:// both consistently raise ValueError when DNS resolves to a private IP
+        with patch.dict(
+            os.environ,
+            {"INDEXRADAR_ALLOW_PRIVATE_NET": "", "INDEXRADAR_ALLOW_FAKE_IP": ""},
+            clear=False,
+        ):
+            priv_info = [(2, 1, 6, "", ("10.0.0.5", 80))]
+            with patch.object(mcp_server.audit_site.socket, "getaddrinfo", return_value=priv_info):
+                with self.assertRaises(ValueError):
+                    mcp_server.audit_site.fetch_url("http://internal.example.com/", "internal.example.com")
+                with self.assertRaises(ValueError):
+                    mcp_server.audit_site.audit_url("http://internal.example.com/")
+                with self.assertRaises(ValueError):
+                    mcp_server.audit_site.audit_url("https://internal.example.com/")
 
     def test_seo_audit_local_repo(self):
         with tempfile.TemporaryDirectory() as tmp:

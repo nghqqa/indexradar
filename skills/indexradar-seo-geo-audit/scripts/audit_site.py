@@ -63,14 +63,30 @@ def _hosts_match(origin_host: str, candidate_host: str) -> bool:
     return a_bare == b_bare
 
 
+_FAKE_IP_NET = ipaddress.ip_network("198.18.0.0/15")
+
+
 def _allow_private_net() -> bool:
     return os.getenv("INDEXRADAR_ALLOW_PRIVATE_NET", "").strip().lower() in ("1", "true", "yes")
+
+
+def _allow_fake_ip() -> bool:
+    return os.getenv("INDEXRADAR_ALLOW_FAKE_IP", "").strip().lower() in ("1", "true", "yes")
+
+
+def _is_fake_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+        return ip_obj.ipv4_mapped in _FAKE_IP_NET
+    return isinstance(ip_obj, ipaddress.IPv4Address) and ip_obj in _FAKE_IP_NET
 
 
 def _is_blocked_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
         if _is_blocked_ip(ip_obj.ipv4_mapped):
             return True
+        return False
+    if _allow_fake_ip() and _is_fake_ip(ip_obj):
+        return False
     return bool(
         ip_obj.is_private
         or ip_obj.is_loopback
@@ -78,6 +94,27 @@ def _is_blocked_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> boo
         or ip_obj.is_multicast
         or ip_obj.is_reserved
         or ip_obj.is_unspecified
+    )
+
+
+def _blocked_ip_message(target: str, ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address, *, via_dns: bool = False) -> str:
+    ip_str = str(ip_obj)
+    prefix = f"Blocked host '{target}' resolving to" if via_dns else f"Blocked IP address '{target}'"
+    if _is_fake_ip(ip_obj):
+        detail = f"{prefix} Fake-IP/benchmarking range 198.18.0.0/15 ({ip_str})" if via_dns else f"{prefix} in Fake-IP/benchmarking range 198.18.0.0/15"
+        return (
+            f"{detail}. This usually indicates a local TUN proxy Fake-IP mode "
+            "(e.g. Clash, Mihomo, Surge). Prefer standard HTTP/HTTPS proxy env vars, "
+            "or set INDEXRADAR_ALLOW_FAKE_IP=1 to allow only 198.18.0.0/15."
+        )
+    if via_dns:
+        return (
+            f"{prefix} private/reserved IP '{ip_str}'. "
+            "Set INDEXRADAR_ALLOW_PRIVATE_NET=1 only for trusted local debugging."
+        )
+    return (
+        f"Blocked private/reserved IP address '{target}'. "
+        "Set INDEXRADAR_ALLOW_PRIVATE_NET=1 only for trusted local debugging."
     )
 
 
@@ -104,10 +141,7 @@ def _assert_public_host(host: str, port: int | None = None, *, resolve_dns: bool
         ip_obj = None
     if ip_obj is not None:
         if _is_blocked_ip(ip_obj):
-            raise ValueError(
-                f"Blocked private/reserved IP address '{host}'. "
-                "Set INDEXRADAR_ALLOW_PRIVATE_NET=1 only for trusted local debugging."
-            )
+            raise ValueError(_blocked_ip_message(host, ip_obj, via_dns=False))
         return
     if not resolve_dns:
         return
@@ -126,10 +160,7 @@ def _assert_public_host(host: str, port: int | None = None, *, resolve_dns: bool
         except ValueError:
             continue
         if _is_blocked_ip(resolved_ip):
-            raise ValueError(
-                f"Blocked host '{host}' resolving to private/reserved IP '{addr_clean}'. "
-                "Set INDEXRADAR_ALLOW_PRIVATE_NET=1 only for trusted local debugging."
-            )
+            raise ValueError(_blocked_ip_message(host, resolved_ip, via_dns=True))
 
 
 def validate_target_url(raw_url: str) -> tuple[str, str, str, int | None]:
@@ -535,7 +566,7 @@ def fetch_url(
             "truncated": False,
             "error": None,
         }
-    except (URLError, ssl.SSLError, OSError, TimeoutError, ValueError) as exc:
+    except (URLError, ssl.SSLError, OSError, TimeoutError) as exc:
         ms = int((time.perf_counter() - t0) * 1000)
         reason = getattr(exc, "reason", exc)
         return {
@@ -1141,6 +1172,7 @@ def audit_url(raw_url: str, timeout: float = DEFAULT_TIMEOUT, region_focus: str 
     """
     scheme, host, base_origin, port = validate_target_url(raw_url)
     page_url = normalize_target_url(raw_url)
+    _assert_public_host(host, port, resolve_dns=True)
     clamped_timeout = max(2.0, min(30.0, float(timeout)))
 
     ssl_days: int | None = None
