@@ -109,6 +109,19 @@ python scripts/sync_gsc_local.py \
 
 ---
 
+## MCP Server（`mcp_server.py`）
+
+仓库内置零第三方依赖的 **Model Context Protocol（MCP）服务端**（仅需 Python 3.10+ 标准库，无需 `pip install`），可直接接入 **Claude Code / Cursor / Codex / Antigravity / Windsurf / Claude Desktop**（完整配置与用法见 [`docs/mcp.md`](./docs/mcp.md#简体中文)）：
+
+```bash
+# Claude Code 一行接入
+claude mcp add indexradar -s user -- python /你的路径/indexradar/mcp_server.py
+```
+
+内置 5 个纯只读工具：`seo_geo_audit`（14 项 SEO+GEO 实时体检）、`seo_geo_compare`（2–5 站横向对比）、`seo_inspect_asset`（透视 `robots.txt`/`sitemap.xml`/`llms.txt`/Markdown 协商）、`seo_audit_local_repo`（本地项目离线体检）与 `seo_bot_log_summary`（Nginx AI 爬虫日志统计）。
+
+---
+
 ## AI Agent Skill（`SKILL.md`）
 
 不想先部署服务端、希望直接在 **Claude Code / Cursor / Codex / Antigravity** 中复用 IndexRadar 的 14 项 SEO & GEO 体检口径（`50 + 50 = 100`）？仓库内置了零第三方依赖、纯只读的配套 Skill：[`skills/indexradar-seo-geo-audit/`](./skills/indexradar-seo-geo-audit/)。

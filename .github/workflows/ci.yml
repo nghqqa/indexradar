@@ -22,8 +22,8 @@ jobs:
 
       - name: Syntax, import & unit test check
         run: |
-          python -m compileall -q backend scripts tests
-          PYTHONPATH=backend python -c "import config, db, auditor, log_parser, umami_service, growth_service, search_console_service, main; print('All modules imported cleanly')"
+          python -m compileall -q backend scripts tests mcp_server.py
+          PYTHONPATH=backend python -c "import config, db, auditor, log_parser, umami_service, growth_service, search_console_service, main, mcp_server; print('All modules imported cleanly')"
           PYTHONPATH=backend python -m unittest discover -s tests -v
 
       - name: Validate docker-compose.yml

@@ -139,6 +139,19 @@ python scripts/sync_gsc_local.py \
 
 ---
 
+## MCP Server (`mcp_server.py`)
+
+Connect IndexRadar directly to **Claude Code, Cursor, Codex, Antigravity, Windsurf, or Claude Desktop** via the bundled, zero-dependency **Model Context Protocol (MCP)** server ([full guide](./docs/mcp.md)):
+
+```bash
+# Claude Code (one-liner, Python 3.10+ stdlib only, no pip install needed)
+claude mcp add indexradar -s user -- python /absolute/path/to/indexradar/mcp_server.py
+```
+
+Exposes 5 strictly read-only tools: `seo_geo_audit`, `seo_geo_compare`, `seo_inspect_asset`, `seo_audit_local_repo`, and `seo_bot_log_summary`. See [`docs/mcp.md`](./docs/mcp.md) for JSON configs, parameters, and example prompts.
+
+---
+
 ## AI Agent Skill (`SKILL.md`)
 
 Want to run IndexRadar's exact 14-point SEO & GEO audit (`50 + 50 = 100`) directly inside **Claude Code, Cursor, Codex, or Antigravity** without deploying a server first? Use the bundled, zero-dependency, read-only skill at [`skills/indexradar-seo-geo-audit/`](./skills/indexradar-seo-geo-audit/):
