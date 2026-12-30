@@ -53,7 +53,8 @@
           "Official Google Search Console & Bing Webmaster API dashboard with CTR Opportunity Radar",
           "Built-in GSC Bridge Script for servers in regions that cannot directly reach googleapis.com",
           "Scheduled IndexNow & Baidu Push API with cursor-based daily quota rotation",
-          "RAG-GEO citation visibility probing via Bing Web + OpenAI-compatible LLMs"
+          "RAG-GEO citation visibility probing via Bing Web + OpenAI-compatible LLMs",
+          "Zero-dependency MCP Server (uvx / Python 3.10+ stdlib) with 5 read-only SEO/GEO & Nginx crawler tools and bundled AI Agent Skill"
         ]
       },
       {
@@ -91,7 +92,15 @@
             "name": "How much server memory does IndexRadar require?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "The FastAPI application container runs at roughly 55 MiB RSS with a default 128m memory limit, making it suitable for 1-2 GB RAM VPS instances alongside bundled PostgreSQL 16 Alpine."
+              "text": "The FastAPI application container runs at roughly 55 MiB RSS with a default 192m memory limit, making it suitable for 1-2 GB RAM VPS instances alongside bundled PostgreSQL 16 Alpine."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I use IndexRadar in Claude Code, Cursor, or Antigravity without deploying Docker?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. IndexRadar ships a zero-dependency MCP Server (5 read-only tools: seo_geo_audit, seo_geo_compare, seo_inspect_asset, seo_audit_local_repo, seo_bot_log_summary) runnable in one line via uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp, plus a standalone SKILL.md agent skill."
             }
           },
           {
@@ -175,7 +184,7 @@
         <div class="hero-facts num">
           <span><i></i>Built-in EN / 中文 UI</span>
           <span><i></i>~55 MiB RAM container</span>
-          <span><i></i>MIT Licensed &amp; Self-Hosted</span>
+          <span><i></i>MCP Server (uvx) &amp; Agent Skill</span>
           <span><i></i>GSC + Bing + IndexNow + Baidu</span>
           <span><i></i>llms.txt &amp; AI Bot Radar</span>
         </div>
@@ -381,8 +390,30 @@ docker compose up -d --build</code></pre>
             <div class="step-row">
               <span class="step-dot">3</span>
               <div>
-                <h3>Connect Bing, GSC &amp; LLM Probing</h3>
+                <h3>Connect Bing, GSC &amp; LLM Probing (Optional)</h3>
                 <p>Paste your Bing API key, connect GSC directly or via <code>scripts/sync_gsc_local.py</code>, and add any OpenAI-compatible key (e.g. DeepSeek) for RAG-GEO citation checks.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="deploy-grid" style="margin-top:24px">
+          <div class="code-card">
+            <div class="code-head">
+              <span>Zero-Deploy MCP Server (Claude Code / Cursor / Antigravity)</span>
+              <button class="copy-btn" data-copy-target="code-mcp" data-copied-label="Copied">Copy</button>
+            </div>
+            <pre><code id="code-mcp"># Zero-clone one-liner via uvx (auto-manages Python 3.10+, no DB needed)
+claude mcp add indexradar -s user -- \
+  uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp</code></pre>
+          </div>
+
+          <div class="steps-list">
+            <div class="step-row">
+              <span class="step-dot">M</span>
+              <div>
+                <h3>5 Read-Only MCP Tools &amp; Bundled Agent Skill</h3>
+                <p>Audit live URLs (<code>seo_geo_audit</code>), compare 2–5 competitors (<code>seo_geo_compare</code>), inspect <code>robots.txt</code>/<code>llms.txt</code> (<code>seo_inspect_asset</code>), audit local repos offline (<code>seo_audit_local_repo</code>), or summarize Nginx bot logs (<code>seo_bot_log_summary</code>). <a href="https://github.com/nghqqa/indexradar/blob/main/docs/mcp.md" target="_blank" rel="noopener">Read MCP &amp; Docker guide &rsaquo;</a></p>
               </div>
             </div>
           </div>
@@ -437,7 +468,11 @@ docker compose up -d --build</code></pre>
           </details>
           <details class="faq-item">
             <summary>Can IndexRadar run on a small 1–2 GB RAM VPS?</summary>
-            <p>Yes. The backend uses FastAPI with strict PostgreSQL connection pool caps and vanilla ES modules on the frontend (zero Node build container in production). Typical app container usage is ~55 MiB RAM under a 128 MiB limit.</p>
+            <p>Yes. The backend uses FastAPI with strict PostgreSQL connection pool caps and vanilla ES modules on the frontend (zero Node build container in production). Typical app container usage is ~55 MiB RAM under a 192 MiB limit.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Can I use IndexRadar inside Claude Code, Cursor, or Antigravity without deploying Docker?</summary>
+            <p>Yes. Run the bundled zero-dependency MCP Server in one line via <code>uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp</code> (or use <code>Dockerfile.mcp</code> / local <code>mcp_server.py</code>). It exposes 5 read-only SEO/GEO and Nginx bot log tools with SSRF protection, plus a standalone <code>SKILL.md</code> agent skill with ready-to-paste fix templates.</p>
           </details>
           <details class="faq-item">
             <summary>Do I need Umami installed before deploying IndexRadar?</summary>

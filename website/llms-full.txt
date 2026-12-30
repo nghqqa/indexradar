@@ -5,7 +5,7 @@ Chinese Site: https://radar.nghqqa.cn/zh/
 Source Repository: https://github.com/nghqqa/indexradar
 License: MIT
 Stack: Python 3.11+, FastAPI, APScheduler, PostgreSQL 16, Vanilla ES Modules, ECharts 5
-Runtime Footprint: ~55 MiB RAM (default container mem_limit: 128m)
+Runtime Footprint: ~55 MiB RAM (default container mem_limit: 192m)
 
 ---
 
@@ -98,3 +98,24 @@ docker compose up -d --build
 ```
 
 Default port: `http://127.0.0.1:8790`.
+
+---
+
+## 8. Zero-Dependency MCP Server & AI Agent Skill
+
+IndexRadar also works **without Docker or PostgreSQL** directly inside MCP-compatible AI coding clients (Claude Code, Cursor, Codex, Antigravity, Windsurf, Claude Desktop).
+
+- **Zero-clone one-liner (`uvx`)**:
+  ```bash
+  claude mcp add indexradar -s user -- uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp
+  ```
+- **Local clone (Python 3.10+ stdlib only)**: `python3 /path/to/indexradar/mcp_server.py` (macOS/Linux) or `python C:/path/to/indexradar/mcp_server.py` (Windows).
+- **Containerized MCP / Glama**: dedicated non-root `Dockerfile.mcp` (`docker build -f Dockerfile.mcp -t indexradar-mcp .`).
+- **5 strictly read-only MCP tools** (`2025-06-18` / `2025-03-26` / `2024-11-05` stdio JSON-RPC 2.0):
+  1. `seo_geo_audit`: Live 14-point SEO (50) + GEO (50) = 100 audit (Markdown or JSON, subpath-aware).
+  2. `seo_geo_compare`: Concurrent side-by-side benchmark across 2–5 distinct sites.
+  3. `seo_inspect_asset`: Inspect `robots.txt` (AI bot policy & sitemap directive), `sitemap.xml`, `llms.txt`, `llms-full.txt`, or `Accept: text/markdown` negotiation.
+  4. `seo_audit_local_repo`: Offline pre-deploy audit of local static/SSR web repositories.
+  5. `seo_bot_log_summary`: Memory-bounded parser for local Nginx logs (IndexRadar TSV or Combined format) summarizing 30+ AI/search crawlers and 4xx/5xx error paths.
+- **Security**: Strictly read-only, never reads environment secrets, enforces `http(s)://` only, same-site redirect limits, 2 MiB response caps, strict TLS verification, and SSRF blocking for private/loopback/link-local/cloud-metadata IPs (with narrow `INDEXRADAR_ALLOW_FAKE_IP=1` opt-in for local TUN Fake-IP proxies on `198.18.0.0/15`).
+- **Bundled Agent Skill**: `skills/indexradar-seo-geo-audit/SKILL.md` provides the full 14-point rubric and copy-paste fix templates (`robots.txt`, `llms.txt`, `llms-full.txt`, JSON-LD, IndexNow, Nginx TSV).
