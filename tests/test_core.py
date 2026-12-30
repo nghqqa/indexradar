@@ -120,6 +120,18 @@ class TestCoreLogic(unittest.TestCase):
         with patch("main.socket.getaddrinfo", return_value=public_addr):
             self.assertEqual(app_main._validate_public_domain("https://Example.com/path"), "example.com")
 
+    def test_audit_alert_collection(self):
+        sample = [
+            {"domain": "ok.example.com", "site_type": "owned", "http_status": 200, "ssl_days_left": 60},
+            {"domain": "down.example.com", "site_type": "owned", "http_status": 502, "ssl_days_left": 50},
+            {"domain": "expiring.example.com", "site_type": "owned", "http_status": 200, "ssl_days_left": 10},
+            {"domain": "bench.example.com", "site_type": "benchmark", "http_status": 403, "ssl_days_left": 5},
+        ]
+        alerts = auditor._collect_audit_alerts(sample)
+        keys = [a["key"] for a in alerts]
+        self.assertEqual(keys, ["down.example.com:http", "expiring.example.com:ssl"])
+        auditor._trim_memory()
+
 
 if __name__ == "__main__":
     unittest.main()

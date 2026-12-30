@@ -22,6 +22,8 @@ AUDIT_INTERVAL_MINUTES = int(os.getenv("AUDIT_INTERVAL_MINUTES", "60"))
 LOG_SYNC_INTERVAL_SECONDS = int(os.getenv("LOG_SYNC_INTERVAL_SECONDS", "60"))
 AUDIT_TIMEOUT_SECONDS = float(os.getenv("AUDIT_TIMEOUT_SECONDS", "12.0"))
 INDEXNOW_KEY = os.getenv("INDEXNOW_KEY", "").strip()
+ALERT_WEBHOOK_URL = os.getenv("ALERT_WEBHOOK_URL", "").strip()
+ALERT_COOLDOWN_MINUTES = int(os.getenv("ALERT_COOLDOWN_MINUTES", "180"))
 
 # Optional initial visibility queries (can be managed directly in the UI)
 DEFAULT_VISIBILITY_QUERIES: list[dict[str, str]] = []

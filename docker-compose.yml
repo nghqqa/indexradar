@@ -23,7 +23,7 @@ services:
         PIP_INDEX_URL: ${PIP_INDEX_URL:-}
     container_name: indexradar
     restart: unless-stopped
-    mem_limit: 128m
+    mem_limit: 192m
     depends_on:
       db:
         condition: service_healthy

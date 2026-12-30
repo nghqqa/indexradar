@@ -1,5 +1,7 @@
 import asyncio
+import ctypes
 import datetime
+import gc
 import json
 import logging
 import re
@@ -12,10 +14,80 @@ from urllib.parse import urlparse
 import httpx
 from bs4 import BeautifulSoup
 
-from config import AUDIT_TIMEOUT_SECONDS, KEY_AI_BOTS
+from config import (
+    ALERT_COOLDOWN_MINUTES,
+    ALERT_WEBHOOK_URL,
+    AUDIT_TIMEOUT_SECONDS,
+    KEY_AI_BOTS,
+)
 from db import get_seo_conn, to_json
 
 logger = logging.getLogger("seo_hub.auditor")
+_last_alert_sent: dict[str, float] = {}
+
+
+def _trim_memory() -> None:
+    """Release BeautifulSoup/lxml parse trees and hint glibc to return free arenas to OS."""
+    gc.collect()
+    try:
+        libc = ctypes.CDLL("libc.so.6")
+        if hasattr(libc, "malloc_trim"):
+            libc.malloc_trim(0)
+    except Exception:
+        pass
+
+
+def _collect_audit_alerts(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Extract actionable alerts for owned sites: downtime (non-200) or SSL expiring <= 14 days."""
+    alerts: list[dict[str, Any]] = []
+    for r in results:
+        if r.get("site_type", "owned") != "owned":
+            continue
+        dom = r.get("domain", "unknown")
+        if r.get("error"):
+            alerts.append({"key": f"{dom}:error", "domain": dom, "reason": f"Audit error: {r['error']}"})
+            continue
+        status = r.get("http_status")
+        if status != 200:
+            alerts.append({"key": f"{dom}:http", "domain": dom, "reason": f"HTTP {status or 'UNREACHABLE'}"})
+        ssl_days = r.get("ssl_days_left")
+        if ssl_days is not None and ssl_days <= 14:
+            alerts.append({"key": f"{dom}:ssl", "domain": dom, "reason": f"SSL expires in {ssl_days}d"})
+    return alerts
+
+
+async def _notify_audit_alerts(results: list[dict[str, Any]]) -> int:
+    if not ALERT_WEBHOOK_URL:
+        return 0
+    alerts = _collect_audit_alerts(results)
+    if not alerts:
+        return 0
+    now = time.monotonic()
+    cooldown = max(1, ALERT_COOLDOWN_MINUTES) * 60
+    due = [a for a in alerts if (now - _last_alert_sent.get(a["key"], -1e9)) >= cooldown]
+    if not due:
+        return 0
+    lines = [f"[IndexRadar Alert] {len(due)} issue(s) detected:"]
+    lines.extend(f"- {a['domain']}: {a['reason']}" for a in due)
+    summary = "\n".join(lines)
+    payload = {
+        "text": summary,
+        "content": summary,
+        "msg_type": "text",
+        "alerts": due,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(10.0)) as client:
+            resp = await client.post(ALERT_WEBHOOK_URL, json=payload)
+            if 200 <= resp.status_code < 300:
+                for a in due:
+                    _last_alert_sent[a["key"]] = now
+                logger.info("Sent alert webhook for %d issue(s)", len(due))
+                return len(due)
+            logger.warning("Alert webhook returned HTTP %s", resp.status_code)
+    except Exception as exc:
+        logger.warning("Alert webhook failed: %s", exc)
+    return 0
 
 BROWSER_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -230,6 +302,7 @@ async def audit_single_site(site: dict[str, Any]) -> dict[str, Any]:
             tag.decompose()
         visible_text = re.sub(r"\s+", " ", soup.get_text(" ")).strip()
         visible_text_len = len(visible_text)
+        soup.decompose()
 
     # robots.txt 分析
     has_robots = bool(robots_resp is not None and robots_resp.status_code == 200 and len(robots_resp.text.strip()) > 0)
@@ -511,7 +584,9 @@ async def audit_single_site(site: dict[str, Any]) -> dict[str, Any]:
         "audit_id": row["id"],
         "checked_at": row["checked_at"].isoformat(),
         "domain": domain,
+        "site_type": site.get("site_type", "owned"),
         "http_status": http_status,
+        "ssl_days_left": ssl_days,
         "overall_score": overall_score,
         "seo_score": seo_score,
         "geo_score": geo_score,
@@ -526,8 +601,8 @@ async def audit_all_sites() -> list[dict[str, Any]]:
         ).fetchall()
     if not sites:
         return []
-    # 控制并发度为 4，防止 2G 服务器瞬时内存与网络抖动
-    sem = asyncio.Semaphore(4)
+    # 控制并发度为 3，防止 1-2 GB 轻量云瞬时内存尖峰
+    sem = asyncio.Semaphore(3)
 
     async def _run(s):
         async with sem:
@@ -535,13 +610,15 @@ async def audit_all_sites() -> list[dict[str, Any]]:
                 return await audit_single_site(s)
             except Exception as exc:
                 logger.exception("Audit failed for %s: %s", s["domain"], exc)
-                return {"domain": s["domain"], "error": str(exc)}
+                return {"domain": s["domain"], "site_type": s.get("site_type", "owned"), "error": str(exc)}
 
-    results = await asyncio.gather(*[_run(s) for s in sites])
+    results = list(await asyncio.gather(*[_run(s) for s in sites]))
     # 清理超过 90 天的历史审计快照，控制数据库体积
     with get_seo_conn() as conn:
         conn.execute("DELETE FROM site_audits WHERE checked_at < NOW() - INTERVAL '90 days'")
-    return list(results)
+    await _notify_audit_alerts(results)
+    _trim_memory()
+    return results
 
 
 async def fetch_site_asset(domain: str, asset_type: str) -> dict[str, Any]:
