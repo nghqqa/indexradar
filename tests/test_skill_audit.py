@@ -309,10 +309,25 @@ class TestSkillAudit(unittest.TestCase):
         handler2 = audit_site._SameSiteRedirectHandler("example.com")
         with self.assertRaises(URLError):
             handler2.redirect_request(req, None, 302, "Found", {}, "file:///etc/passwd")
-        # Same-site www redirect allowed
+        # Same-site www redirect allowed (mock DNS to avoid fake-ip/offline variance)
         handler3 = audit_site._SameSiteRedirectHandler("example.com")
-        redirected = handler3.redirect_request(req, None, 301, "Moved", {}, "https://www.example.com/")
+        with patch.object(
+            audit_site.socket,
+            "getaddrinfo",
+            return_value=[(2, 1, 6, "", ("93.184.216.34", 443))],
+        ):
+            redirected = handler3.redirect_request(req, None, 301, "Moved", {}, "https://www.example.com/")
         self.assertIsNotNone(redirected)
+
+        # Same-site redirect whose DNS resolves to private/metadata IP must be blocked
+        handler4 = audit_site._SameSiteRedirectHandler("example.com")
+        with patch.object(
+            audit_site.socket,
+            "getaddrinfo",
+            return_value=[(2, 1, 6, "", ("169.254.169.254", 443))],
+        ):
+            with self.assertRaises(URLError):
+                handler4.redirect_request(req, None, 302, "Found", {}, "https://www.example.com/secret")
 
     def test_cli_json_and_markdown_outputs(self):
         fake = audit_site.score_audit_payload(
@@ -367,8 +382,8 @@ class TestSkillAudit(unittest.TestCase):
         src = (SKILL_SCRIPTS_DIR / "audit_site.py").read_text(encoding="utf-8")
         tree = ast.parse(src)
         allowed_roots = {
-            "__future__", "argparse", "datetime", "html", "json", "re",
-            "socket", "ssl", "sys", "time", "typing", "urllib",
+            "__future__", "argparse", "concurrent", "datetime", "html", "ipaddress",
+            "json", "os", "re", "socket", "ssl", "sys", "time", "typing", "urllib",
         }
         forbidden_calls = {"eval", "exec", "__import__", "compile"}
         for node in ast.walk(tree):

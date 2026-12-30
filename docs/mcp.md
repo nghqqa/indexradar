@@ -11,7 +11,7 @@
 **IndexRadar MCP Server** (`mcp_server.py`) brings IndexRadar's exact **14-point SEO & GEO (AI Search) audit rubric (`SEO 50 + GEO 50 = 100`)**, competitive benchmarking, asset inspection, offline local repo checks, and Nginx AI crawler log analysis directly into any MCP-compatible AI client (**Claude Code, Cursor, Codex, Antigravity, Windsurf, Claude Desktop**).
 
 - **Zero external dependencies**: Python 3.10+ standard library only (`pip install` is **not** required).
-- **100% read-only & safe**: Never writes files, executes shell commands, or reads environment secrets. Live fetches enforce `http(s)://` only, same-site redirect boundaries, 2 MiB response caps, and strict TLS verification.
+- **100% read-only & safe**: Never writes files, executes shell commands, or reads environment secrets. Live fetches enforce `http(s)://` only, block private/loopback/link-local/cloud-metadata IPs by default (SSRF protection; opt-in local debugging only via `INDEXRADAR_ALLOW_PRIVATE_NET=1`), enforce same-site redirect boundaries, 2 MiB response caps, and strict TLS verification.
 - **No server required**: Works standalone on your laptop without deploying Docker or PostgreSQL.
 
 ### Quick Setup
@@ -25,40 +25,69 @@ git clone https://github.com/nghqqa/indexradar.git
 #### Claude Code (CLI)
 
 ```bash
-claude mcp add indexradar -s user -- python /absolute/path/to/indexradar/mcp_server.py
+# macOS / Linux
+claude mcp add indexradar -s user -- python3 /absolute/path/to/indexradar/mcp_server.py
+
+# Windows
+claude mcp add indexradar -s user -- python C:/path/to/indexradar/mcp_server.py
 ```
 
 #### Cursor / Windsurf / Claude Desktop / Antigravity (`mcpServers` JSON)
 
-Add the following entry to your client's MCP configuration file:
+Add the following entry to your client's MCP configuration file (use `python3` on macOS/Linux, or `python` on Windows):
 
 ```json
 {
   "mcpServers": {
     "indexradar": {
-      "command": "python",
+      "command": "python3",
       "args": ["/absolute/path/to/indexradar/mcp_server.py"]
     }
   }
 }
 ```
 
-> **Windows users**: Replace `"/absolute/path/to/indexradar/mcp_server.py"` with `"C:/path/to/indexradar/mcp_server.py"` (or `"C:\\path\\to\\indexradar\\mcp_server.py"`), and ensure `python` resolves to Python 3.10+.
+> **Windows users**: Use `"command": "python"`, replace the script path with `"C:/path/to/indexradar/mcp_server.py"` (or `"C:\\path\\to\\indexradar\\mcp_server.py"`), and ensure Python 3.10+ is active.
 
 Verify the server starts cleanly:
 
 ```bash
-python /absolute/path/to/indexradar/mcp_server.py --version
+python3 /absolute/path/to/indexradar/mcp_server.py --version   # macOS / Linux
+python /absolute/path/to/indexradar/mcp_server.py --version    # Windows
 ```
+
+#### Docker & Glama Deployment (`Dockerfile.mcp`)
+
+The repository root `Dockerfile` builds the **FastAPI Web Dashboard** (`uvicorn main:app --port 8790`). For MCP stdio hosting and **Glama** submissions, use the dedicated zero-dependency **`Dockerfile.mcp`** (runs as a non-root user on `python:3.11-slim` and copies only `mcp_server.py` and `skills/indexradar-seo-geo-audit/scripts/audit_site.py`):
+
+```bash
+docker build -f Dockerfile.mcp -t indexradar-mcp .
+docker run --rm -i indexradar-mcp
+```
+
+In `mcpServers` JSON:
+
+```json
+{
+  "mcpServers": {
+    "indexradar": {
+      "command": "docker",
+      "args": ["run", "--rm", "-i", "indexradar-mcp"]
+    }
+  }
+}
+```
+
+> **Glama listing note**: `glama.json` follows `https://glama.ai/mcp/schemas/server.json` (which only accepts `maintainers`). When configuring the Docker build in Glama's admin dashboard, explicitly point the Dockerfile path to **`Dockerfile.mcp`** rather than the root `Dockerfile`.
 
 ### Available Tools (5 Read-Only Tools)
 
 | Tool | Description | Key Parameters |
 | :--- | :--- | :--- |
-| `seo_geo_audit` | Run the 14-point SEO (50) + GEO (50) = 100 live audit on any `http(s)://` URL with P0/P1/P2 fixes. | `url` *(required)*, `region_focus` (`global`\|`cn`), `timeout` (`2..30`), `format` (`markdown`\|`json`) |
-| `seo_geo_compare` | Benchmark 2–5 websites side-by-side (scores, TTFB, SSR text length, sitemap size, AI crawler readiness, top P0/P1 gaps). | `urls` *(required, 2–5 URLs)*, `region_focus`, `timeout` |
-| `seo_inspect_asset` | Fetch and analyze a specific asset: `robots.txt` (AI bot allow/block check), `sitemap.xml` (URL count & samples), `llms.txt`, `llms-full.txt`, or `markdown` (`Accept: text/markdown` probe). | `url` *(required)*, `asset` *(required)*, `timeout`, `max_chars` (`500..12000`) |
-| `seo_audit_local_repo` | Run an offline 14-point SEO & GEO audit on a local frontend/static repo or build directory (scans root, `public/`, `dist/`, `static/`, `out/`, `website/`, `docs/`). | `path` *(required)*, `domain` *(default: `example.com`)*, `region_focus` |
+| `seo_geo_audit` | Run the 14-point SEO (50) + GEO (50) = 100 live audit on any `http(s)://` URL with P0/P1/P2 fixes. Subpaths (e.g. `/zh/`) are preserved for HTML & `Accept: text/markdown` checks; site-wide assets (`/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt`) are fetched from the origin root. | `url` *(required)*, `region_focus` (`global`\|`cn`), `timeout` (`2..30`), `format` (`markdown`\|`json`) |
+| `seo_geo_compare` | Concurrently benchmark 2–5 distinct websites side-by-side (scores, TTFB, SSR text length, sitemap size, AI crawler readiness, top P0/P1 gaps). Deduplicates normalized URLs and isolates per-site errors. | `urls` *(required, 2–5 URLs)*, `region_focus`, `timeout` |
+| `seo_inspect_asset` | Fetch and analyze a specific asset: `robots.txt` (AI bot allow/block & Sitemap directive check), `sitemap.xml` (URL count & samples), `llms.txt`, `llms-full.txt` (always from origin root), or `markdown` (probes `Accept: text/markdown` on the exact URL path passed). | `url` *(required)*, `asset` *(required)*, `timeout`, `max_chars` (`500..12000`) |
+| `seo_audit_local_repo` | Run an offline 14-point SEO & GEO audit on a local frontend/static repo or build directory (locks onto the primary `index.html` directory across root, `dist/`, `build/`, `out/`, `.output/public/`, `public/`, `static/`, `website/`, `docs/`, then resolves assets from the same directory with fallback to `public/` and root). Clearly labels offline-simulated checks (`HTTPS/SSL`, `TTFB`) and skipped checks (`Accept: text/markdown`). | `path` *(required)*, `domain` *(default: `example.com`)*, `region_focus` |
 | `seo_bot_log_summary` | Parse a local Nginx access log (IndexRadar TSV or standard Combined format) to summarize AI bots vs. search bots, 2xx/3xx/4xx/5xx health, top paths, and top crawler errors. | `log_path` *(required)*, `top_n` (`1..50`), `max_bytes` (`64 KiB..20 MiB`) |
 
 ### Example Prompts
@@ -78,7 +107,7 @@ python /absolute/path/to/indexradar/mcp_server.py --version
 **IndexRadar MCP Server**（`mcp_server.py`）将 IndexRadar 的 **14 项 SEO + GEO（AI 搜索就绪度）100 分体检引擎（SEO 50 + GEO 50）**、竞品横向对比、关键资产透视、本地代码库离线体检与 Nginx AI 爬虫日志分析，直接接入任意支持 MCP 协议的 AI 客户端（**Claude Code、Cursor、Codex、Antigravity、Windsurf、Claude Desktop**）。
 
 - **零第三方依赖**：仅依赖 Python 3.10+ 标准库，**无需 `pip install`**。
-- **100% 只读安全**：不修改任何文件、不执行 Shell、不读取环境变量密钥；联网拉取强制限制 `http(s)://`、同站跳转边界、单响应 2 MiB 上限与严格 TLS 证书校验。
+- **100% 只读安全**：不修改任何文件、不执行 Shell、不读取环境变量密钥；联网拉取强制限制 `http(s)://`、默认拦截私网/回环/链路本地/云元数据 IP（SSRF 防护；仅在可信本机调试时通过 `INDEXRADAR_ALLOW_PRIVATE_NET=1` 放行）、同站跳转边界、单响应 2 MiB 上限与严格 TLS 证书校验。
 - **无需部署服务端**：不依赖 Docker 或 PostgreSQL，拉下仓库即可在本地直接用。
 
 ### 快速接入
@@ -92,40 +121,69 @@ git clone https://github.com/nghqqa/indexradar.git
 #### Claude Code（命令行一行接入）
 
 ```bash
-claude mcp add indexradar -s user -- python /你的路径/indexradar/mcp_server.py
+# macOS / Linux
+claude mcp add indexradar -s user -- python3 /你的路径/indexradar/mcp_server.py
+
+# Windows
+claude mcp add indexradar -s user -- python E:/indexradar/mcp_server.py
 ```
 
 #### Cursor / Windsurf / Claude Desktop / Antigravity（`mcpServers` JSON 配置）
 
-在对应客户端的 MCP 配置文件中加入：
+在对应客户端的 MCP 配置文件中加入（macOS/Linux 用 `python3`，Windows 用 `python`）：
 
 ```json
 {
   "mcpServers": {
     "indexradar": {
-      "command": "python",
+      "command": "python3",
       "args": ["/你的路径/indexradar/mcp_server.py"]
     }
   }
 }
 ```
 
-> **Windows 用户提示**：将路径替换为正斜杠形式（如 `"E:/indexradar/mcp_server.py"`），并确保 `python` 为 Python 3.10+。
+> **Windows 用户提示**：将 `command` 改为 `"python"`，路径替换为正斜杠形式（如 `"E:/indexradar/mcp_server.py"`），并确保为 Python 3.10+。
 
 验证本地可正常启动：
 
 ```bash
-python /你的路径/indexradar/mcp_server.py --version
+python3 /你的路径/indexradar/mcp_server.py --version   # macOS / Linux
+python /你的路径/indexradar/mcp_server.py --version    # Windows
 ```
+
+#### Docker 与 Glama 收录部署（`Dockerfile.mcp`）
+
+仓库根目录的 `Dockerfile` 用于构建 **FastAPI Web Dashboard**（`uvicorn main:app --port 8790`）。MCP 容器化运行与提报 **Glama** 时，请使用独立的零依赖 **`Dockerfile.mcp`**（基于 `python:3.11-slim`，非 root 用户运行，仅打包 `mcp_server.py` 与 `skills/indexradar-seo-geo-audit/scripts/audit_site.py`）：
+
+```bash
+docker build -f Dockerfile.mcp -t indexradar-mcp .
+docker run --rm -i indexradar-mcp
+```
+
+在 `mcpServers` JSON 中通过 Docker 启动：
+
+```json
+{
+  "mcpServers": {
+    "indexradar": {
+      "command": "docker",
+      "args": ["run", "--rm", "-i", "indexradar-mcp"]
+    }
+  }
+}
+```
+
+> **Glama 提报说明**：`glama.json` 遵循 `https://glama.ai/mcp/schemas/server.json`（仅允许 `maintainers` 字段）。在 Glama 后台配置镜像构建时，请明确指定 Dockerfile 路径为 **`Dockerfile.mcp`**，不要使用根目录的 Web Dashboard `Dockerfile`。
 
 ### 工具清单（5 个只读工具）
 
 | 工具名 | 功能说明 | 核心参数 |
 | :--- | :--- | :--- |
-| `seo_geo_audit` | 对任意公网 `http(s)://` 网址执行 14 项 SEO（50）+ GEO（50）= 100 分体检，输出 Markdown 报告或 JSON 及 P0/P1/P2 修复建议。 | `url` *(必填)*、`region_focus`（`global`\|`cn`）、`timeout`（`2..30`）、`format`（`markdown`\|`json`） |
-| `seo_geo_compare` | 横向对比 2–5 个网站（自有站 vs 竞品/标杆站）的综合得分、TTFB、SSR 文本厚度、Sitemap 规模、AI 爬虫放行情况与核心差距。 | `urls` *(必填，2–5 个 URL)*、`region_focus`、`timeout` |
-| `seo_inspect_asset` | 拉取并结构化解析指定 SEO/GEO 资产：`robots.txt`（附 AI 爬虫拦截分析）、`sitemap.xml`（URL 总数与样例）、`llms.txt`、`llms-full.txt` 或 `markdown`（探测 `Accept: text/markdown` 协商）。 | `url` *(必填)*、`asset` *(必填)*、`timeout`、`max_chars`（`500..12000`） |
-| `seo_audit_local_repo` | 纯离线只读审计本地前端/静态项目目录（自动扫描根目录及 `public/`、`dist/`、`static/`、`out/`、`website/`、`docs/`），适合上线前自检。 | `path` *(必填)*、`domain`（默认 `example.com`）、`region_focus` |
+| `seo_geo_audit` | 对任意公网 `http(s)://` 网址执行 14 项 SEO（50）+ GEO（50）= 100 分体检，输出 Markdown 报告或 JSON 及 P0/P1/P2 修复建议。传入子路径（如 `/zh/`）时保留路径用于抓取 HTML 与 `Accept: text/markdown` 探测，站点级资产（`/robots.txt`、`/sitemap.xml`、`/llms.txt`、`/llms-full.txt`）仍从根路径拉取。 | `url` *(必填)*、`region_focus`（`global`\|`cn`）、`timeout`（`2..30`）、`format`（`markdown`\|`json`） |
+| `seo_geo_compare` | 并发横向对比 2–5 个不重复网站（自有站 vs 竞品/标杆站）的综合得分、TTFB、SSR 文本厚度、Sitemap 规模、AI 爬虫放行情况与核心差距；自动归一化去重，单站异常不拖垮整体对比。 | `urls` *(必填，2–5 个 URL)*、`region_focus`、`timeout` |
+| `seo_inspect_asset` | 拉取并结构化解析指定 SEO/GEO 资产：`robots.txt`（附 AI 爬虫拦截与 Sitemap 指令分析）、`sitemap.xml`（URL 总数与样例）、`llms.txt`、`llms-full.txt`（均从根路径拉取）或 `markdown`（按传入的完整 URL 路径探测 `Accept: text/markdown` 协商）。 | `url` *(必填)*、`asset` *(必填)*、`timeout`、`max_chars`（`500..12000`） |
+| `seo_audit_local_repo` | 纯离线只读审计本地前端/静态项目目录（优先锁定包含 `index.html` 的主目录，覆盖根目录、`dist/`、`build/`、`out/`、`.output/public/`、`public/`、`static/`、`website/`、`docs/`，再优先从同目录查找站点资产并回退 `public/` 与根目录）；报告头部显式标注离线模拟/跳过项（`HTTPS/SSL`、`TTFB`、`Accept: text/markdown`）。 | `path` *(必填)*、`domain`（默认 `example.com`）、`region_focus` |
 | `seo_bot_log_summary` | 只读解析本地 Nginx 访问日志（兼容 IndexRadar TSV 与标准 Combined 格式），统计 30+ AI/搜索爬虫抓取量、2xx/3xx/4xx/5xx 健康度与 Top 异常路径。 | `log_path` *(必填)*、`top_n`（`1..50`）、`max_bytes`（`64 KiB..20 MiB`） |
 
 ### 常用对话示例

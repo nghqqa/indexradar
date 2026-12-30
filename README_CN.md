@@ -114,11 +114,12 @@ python scripts/sync_gsc_local.py \
 仓库内置零第三方依赖的 **Model Context Protocol（MCP）服务端**（仅需 Python 3.10+ 标准库，无需 `pip install`），可直接接入 **Claude Code / Cursor / Codex / Antigravity / Windsurf / Claude Desktop**（完整配置与用法见 [`docs/mcp.md`](./docs/mcp.md#简体中文)）：
 
 ```bash
-# Claude Code 一行接入
-claude mcp add indexradar -s user -- python /你的路径/indexradar/mcp_server.py
+# Claude Code 一行接入（macOS/Linux 用 python3，Windows 用 python）
+claude mcp add indexradar -s user -- python3 /你的路径/indexradar/mcp_server.py
+claude mcp add indexradar -s user -- python E:/indexradar/mcp_server.py
 ```
 
-内置 5 个纯只读工具：`seo_geo_audit`（14 项 SEO+GEO 实时体检）、`seo_geo_compare`（2–5 站横向对比）、`seo_inspect_asset`（透视 `robots.txt`/`sitemap.xml`/`llms.txt`/Markdown 协商）、`seo_audit_local_repo`（本地项目离线体检）与 `seo_bot_log_summary`（Nginx AI 爬虫日志统计）。
+Docker / Glama 容器化部署请使用独立的非 root **`Dockerfile.mcp`**（根目录 `Dockerfile` 仍用于 Web Dashboard）。内置 5 个纯只读工具：`seo_geo_audit`（14 项 SEO+GEO 实时体检）、`seo_geo_compare`（2–5 站并发横向对比）、`seo_inspect_asset`（透视 `robots.txt`/`sitemap.xml`/`llms.txt`/Markdown 协商）、`seo_audit_local_repo`（本地项目离线体检）与 `seo_bot_log_summary`（Nginx AI 爬虫日志统计）。
 
 ---
 

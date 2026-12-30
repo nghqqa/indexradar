@@ -145,10 +145,11 @@ Connect IndexRadar directly to **Claude Code, Cursor, Codex, Antigravity, Windsu
 
 ```bash
 # Claude Code (one-liner, Python 3.10+ stdlib only, no pip install needed)
-claude mcp add indexradar -s user -- python /absolute/path/to/indexradar/mcp_server.py
+claude mcp add indexradar -s user -- python3 /absolute/path/to/indexradar/mcp_server.py  # macOS / Linux
+claude mcp add indexradar -s user -- python C:/path/to/indexradar/mcp_server.py           # Windows
 ```
 
-Exposes 5 strictly read-only tools: `seo_geo_audit`, `seo_geo_compare`, `seo_inspect_asset`, `seo_audit_local_repo`, and `seo_bot_log_summary`. See [`docs/mcp.md`](./docs/mcp.md) for JSON configs, parameters, and example prompts.
+For Docker / Glama hosting, use the standalone non-root **`Dockerfile.mcp`** (the root `Dockerfile` is reserved for the Web Dashboard). Exposes 5 strictly read-only tools: `seo_geo_audit`, `seo_geo_compare`, `seo_inspect_asset`, `seo_audit_local_repo`, and `seo_bot_log_summary`. See [`docs/mcp.md`](./docs/mcp.md) for JSON configs, parameters, and example prompts.
 
 ---
 

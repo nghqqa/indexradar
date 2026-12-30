@@ -19,31 +19,26 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 import json
-import os
 from pathlib import Path
 import re
 import sys
 from typing import Any
+from urllib.parse import urlparse
 
 REPO_ROOT = Path(__file__).resolve().parent
 SKILL_SCRIPTS_DIR = REPO_ROOT / "skills" / "indexradar-seo-geo-audit" / "scripts"
-BACKEND_DIR = REPO_ROOT / "backend"
 
-for _p in (SKILL_SCRIPTS_DIR, BACKEND_DIR):
-    if _p.is_dir() and str(_p) not in sys.path:
-        sys.path.insert(0, str(_p))
+if SKILL_SCRIPTS_DIR.is_dir() and str(SKILL_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SKILL_SCRIPTS_DIR))
 
 import audit_site  # noqa: E402
 
-try:
-    from config import BOT_PATTERNS as _BACKEND_BOT_PATTERNS  # noqa: E402
-except Exception:
-    _BACKEND_BOT_PATTERNS = None
-
 SERVER_NAME = "indexradar"
 SERVER_VERSION = "1.0.0"
-PROTO = "2025-06-18"
+SUPPORTED_PROTOCOLS: tuple[str, ...] = ("2025-06-18", "2025-03-26", "2024-11-05")
+PROTO = SUPPORTED_PROTOCOLS[0]
 MAX_TOOL_OUTPUT_CHARS = 32_000
 MAX_LOCAL_FILE_BYTES = 2 * 1024 * 1024
 
@@ -65,7 +60,16 @@ SERVER_INSTRUCTIONS = (
     "All tools are strictly read-only and never modify files, execute shell commands, or read environment secrets."
 )
 
-FALLBACK_BOT_PATTERNS: tuple[tuple[str, str, str], ...] = (
+KEY_AI_BOTS: tuple[str, ...] = (
+    "OAI-SearchBot",
+    "GPTBot",
+    "PerplexityBot",
+    "ClaudeBot",
+    "Claude-SearchBot",
+    "Google-Extended",
+)
+
+BOT_PATTERNS: tuple[tuple[str, str, str], ...] = (
     ("OAI-SearchBot", "ai", "oai-searchbot"),
     ("ChatGPT-User", "ai", "chatgpt-user"),
     ("GPTBot", "ai", "gptbot"),
@@ -99,15 +103,14 @@ FALLBACK_BOT_PATTERNS: tuple[tuple[str, str, str], ...] = (
     ("Shenma", "search_cn", "shenmaspider"),
 )
 
-BOT_PATTERNS = tuple(_BACKEND_BOT_PATTERNS) if _BACKEND_BOT_PATTERNS else FALLBACK_BOT_PATTERNS
-
 COMBINED_LOG_RE = re.compile(
     r'^(?P<ip>\S+)\s+\S+\s+\S+\s+\[(?P<time>[^\]]+)\]\s+'
     r'"(?P<method>[A-Z]+)\s+(?P<uri>\S+)(?:\s+[^"]*)?"\s+'
-    r'(?P<status>\d{3})\s+\d+\s+"(?P<referer>[^"]*)"\s+"(?P<ua>[^"]*)"'
+    r'(?P<status>\d{3})\s+(?:\d+|-)\s+"(?P<referer>[^"]*)"\s+"(?P<ua>[^"]*)"'
 )
 
 SITEMAP_LOC_RE = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>", re.IGNORECASE)
+_STATUS_3DIGIT_RE = re.compile(r"^\d{3}$")
 
 
 def _clamp_timeout(raw: Any, default: float = audit_site.DEFAULT_TIMEOUT) -> float:
@@ -165,6 +168,55 @@ def t_seo_geo_audit(
     return audit_site.format_markdown_report(result)
 
 
+def _compare_error_result(target_url: str, exc: Exception) -> dict[str, Any]:
+    parsed = urlparse(target_url)
+    host = (parsed.hostname or target_url).lower()
+    err_msg = str(exc) or exc.__class__.__name__
+    return {
+        "url": target_url,
+        "domain": host,
+        "checked_at": None,
+        "region_focus": "global",
+        "http_status": None,
+        "final_url": target_url,
+        "ttfb_ms": None,
+        "ssl_days_left": None,
+        "ssl_issuer": None,
+        "ssl_error": None,
+        "overall_score": 0,
+        "seo_score": 0,
+        "geo_score": 0,
+        "text_length": 0,
+        "sitemap_urls": 0,
+        "hreflang_count": 0,
+        "has_robots": False,
+        "has_sitemap": False,
+        "has_llms": False,
+        "has_llms_full": False,
+        "supports_markdown": False,
+        "checks": {"robots": {"blocked_ai_bots": [], "explicit_ai_allow": 0}},
+        "breakdown": [],
+        "issues": [
+            {
+                "priority": "P0",
+                "category": "availability",
+                "title": f"Audit error: {err_msg[:80]}",
+                "detail": err_msg,
+            }
+        ],
+        "error_message": err_msg,
+    }
+
+
+def _compare_sort_key(r: dict[str, Any]) -> tuple[int, int, int, int]:
+    return (
+        int(r.get("overall_score") or 0),
+        int(r.get("geo_score") or 0),
+        1 if r.get("http_status") is not None else 0,
+        -(int(r.get("ttfb_ms") or 0)),
+    )
+
+
 def t_seo_geo_compare(
     urls: list[str],
     region_focus: str = "global",
@@ -177,22 +229,27 @@ def t_seo_geo_compare(
     for item in urls:
         if not isinstance(item, str) or not item.strip():
             raise ValueError("Every item in urls must be a non-empty string.")
-        u = item.strip()
-        audit_site.validate_target_url(u)
-        if u not in seen:
-            seen.add(u)
-            cleaned.append(u)
+        norm_url = audit_site.normalize_target_url(item.strip())
+        if norm_url not in seen:
+            seen.add(norm_url)
+            cleaned.append(norm_url)
     if len(cleaned) < 2:
         raise ValueError("Provide at least 2 distinct URLs to compare.")
 
     rf = _validate_region_focus(region_focus)
     t = _clamp_timeout(timeout)
 
-    results: list[dict[str, Any]] = []
-    for u in cleaned:
-        results.append(audit_site.audit_url(u, timeout=t, region_focus=rf))
+    def _run_one(target: str) -> dict[str, Any]:
+        try:
+            return audit_site.audit_url(target, timeout=t, region_focus=rf)
+        except Exception as exc:
+            return _compare_error_result(target, exc)
 
-    ranked = sorted(results, key=lambda r: (r["overall_score"], r["geo_score"], -r.get("ttfb_ms", 0)), reverse=True)
+    results: list[dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=min(5, len(cleaned))) as pool:
+        results = list(pool.map(_run_one, cleaned))
+
+    ranked = sorted(results, key=_compare_sort_key, reverse=True)
     leader = ranked[0]
 
     lines = [
@@ -204,9 +261,11 @@ def t_seo_geo_compare(
     for r in ranked:
         robots = (r.get("checks") or {}).get("robots") or {}
         blocked_cnt = len(robots.get("blocked_ai_bots", []))
+        ttfb_val = r.get("ttfb_ms")
+        ttfb_text = f"{ttfb_val}ms" if ttfb_val is not None else "n/a"
         lines.append(
             f"| `{r['domain']}` | **{r['overall_score']}/100** | {r['seo_score']}/50 | {r['geo_score']}/50 | "
-            f"`{r.get('http_status') or 'ERR'}` / {r.get('ttfb_ms', 0)}ms | {r['text_length']} | {r['sitemap_urls']} | "
+            f"`{r.get('http_status') or 'ERR'}` / {ttfb_text} | {r['text_length']} | {r['sitemap_urls']} | "
             f"{blocked_cnt} | {'yes' if r['has_llms'] else 'no'} | {'yes' if r['has_llms_full'] else 'no'} | "
             f"{'yes' if r['supports_markdown'] else 'no'} |"
         )
@@ -228,6 +287,11 @@ def t_seo_geo_compare(
     return "\n".join(lines)
 
 
+def _markdown_fence(content: str, min_len: int = 4) -> str:
+    max_run = max((len(m.group(0)) for m in re.finditer(r"`+", content)), default=0)
+    return "`" * max(min_len, max_run + 1)
+
+
 def t_seo_inspect_asset(
     url: str,
     asset: str,
@@ -236,23 +300,24 @@ def t_seo_inspect_asset(
 ) -> str:
     if not isinstance(url, str) or not url.strip():
         raise ValueError("url is required and must be a non-empty http:// or https:// URL.")
-    _, host, base_origin, _ = audit_site.validate_target_url(url.strip())
+    raw_url = url.strip()
+    _, host, base_origin, _ = audit_site.validate_target_url(raw_url)
+    page_url = audit_site.normalize_target_url(raw_url)
     t = _clamp_timeout(timeout)
     cap = _clamp_int(max_chars, "max_chars", 4000, 500, 12000)
 
     asset_key = (asset or "").strip().lower()
     asset_map: dict[str, tuple[str, dict[str, str] | None]] = {
-        "robots.txt": ("/robots.txt", None),
-        "sitemap.xml": ("/sitemap.xml", None),
-        "llms.txt": ("/llms.txt", None),
-        "llms-full.txt": ("/llms-full.txt", None),
-        "markdown": ("/", {"Accept": "text/markdown, text/plain;q=0.8"}),
+        "robots.txt": (base_origin + "/robots.txt", None),
+        "sitemap.xml": (base_origin + "/sitemap.xml", None),
+        "llms.txt": (base_origin + "/llms.txt", None),
+        "llms-full.txt": (base_origin + "/llms-full.txt", None),
+        "markdown": (page_url, {"Accept": "text/markdown, text/plain;q=0.8"}),
     }
     if asset_key not in asset_map:
         raise ValueError("asset must be one of: robots.txt, sitemap.xml, llms.txt, llms-full.txt, markdown.")
 
-    path, extra_headers = asset_map[asset_key]
-    target = base_origin + path
+    target, extra_headers = asset_map[asset_key]
     resp = audit_site.fetch_url(target, host, timeout=t, extra_headers=extra_headers)
     if asset_key == "sitemap.xml" and resp.get("status") != 200:
         alt_target = base_origin + "/sitemap-index.xml"
@@ -284,7 +349,7 @@ def t_seo_inspect_asset(
             lines.append(
                 f"- **AI Crawler Policy:** explicit AI allows={policy.get('explicit_ai_allow', 0)}, "
                 f"blocked AI bots={', '.join(blocked) if blocked else 'none'}, "
-                f"declares sitemap={'yes' if policy.get('has_sitemap_directive') else 'no'}"
+                f"declares sitemap={'yes' if policy.get('has_sitemap_ref') else 'no'}"
             )
         elif asset_key == "sitemap.xml":
             cnt, has_hreflang = audit_site.extract_sitemap_count(text)
@@ -297,8 +362,10 @@ def t_seo_inspect_asset(
             lines.append(f"- **Markdown Negotiation Supported:** {'yes' if is_md else 'no'}")
 
         snippet = text[:cap]
-        truncated_note = f"\n\n*(truncated at {cap} of {len(text)} chars)*" if len(text) > cap else ""
-        lines.extend(["", "### Content Preview", "```text", snippet, "```" + truncated_note])
+        fence = _markdown_fence(snippet, min_len=4)
+        lines.extend(["", "### Content Preview", f"{fence}text", snippet, fence])
+        if len(text) > cap:
+            lines.extend(["", f"*(truncated at {cap} of {len(text)} chars)*"])
     else:
         lines.extend(["", "*Asset unavailable or returned empty body.*"])
 
@@ -317,9 +384,21 @@ def _read_local_text(file_path: Path) -> str | None:
         return None
 
 
-def _locate_local_asset(root: Path, candidates: tuple[str, ...]) -> tuple[Path | None, str | None]:
-    search_dirs = [root, root / "public", root / "dist", root / "static", root / "out", root / "website", root / "docs"]
-    for d in search_dirs:
+_LOCAL_SEARCH_REL_DIRS: tuple[str, ...] = (
+    "",
+    "dist",
+    "build",
+    "out",
+    ".output/public",
+    "public",
+    "static",
+    "website",
+    "docs",
+)
+
+
+def _locate_in_dirs(dirs: list[Path], candidates: tuple[str, ...]) -> tuple[Path | None, str | None]:
+    for d in dirs:
         if not d.is_dir():
             continue
         for name in candidates:
@@ -328,6 +407,57 @@ def _locate_local_asset(root: Path, candidates: tuple[str, ...]) -> tuple[Path |
             if text is not None:
                 return p, text
     return None, None
+
+
+def _unique_dirs(paths: list[Path]) -> list[Path]:
+    result: list[Path] = []
+    seen: set[Path] = set()
+    for p in paths:
+        try:
+            rp = p.resolve()
+        except OSError:
+            continue
+        if rp not in seen:
+            seen.add(rp)
+            result.append(p)
+    return result
+
+
+def _locate_local_repo_assets(root: Path) -> tuple[Path, dict[str, tuple[Path | None, str | None]]]:
+    candidate_dirs = [root / rel if rel else root for rel in _LOCAL_SEARCH_REL_DIRS]
+    primary_dir: Path | None = None
+    html_pair: tuple[Path | None, str | None] = (None, None)
+    for d in candidate_dirs:
+        if not d.is_dir():
+            continue
+        text = _read_local_text(d / "index.html")
+        if text is not None:
+            primary_dir = d
+            html_pair = (d / "index.html", text)
+            break
+    if primary_dir is None or html_pair[1] is None:
+        raise ValueError(
+            f"No index.html found under {root} "
+            "(checked root, dist/, build/, out/, .output/public/, public/, static/, website/, docs/)."
+        )
+
+    asset_dirs = _unique_dirs([primary_dir, root / "public", root])
+    sitemap_pair = _locate_in_dirs(asset_dirs, ("sitemap.xml",))
+    sitemap_alt_used = False
+    if sitemap_pair[1] is None:
+        alt_pair = _locate_in_dirs(asset_dirs, ("sitemap-index.xml",))
+        if alt_pair[1] is not None:
+            sitemap_pair = alt_pair
+            sitemap_alt_used = True
+
+    return primary_dir, {
+        "index.html": html_pair,
+        "robots.txt": _locate_in_dirs(asset_dirs, ("robots.txt",)),
+        "sitemap": sitemap_pair,
+        "sitemap_alt_used": (None, "1" if sitemap_alt_used else None),
+        "llms.txt": _locate_in_dirs(asset_dirs, ("llms.txt",)),
+        "llms-full.txt": _locate_in_dirs(asset_dirs, ("llms-full.txt",)),
+    }
 
 
 def _local_resp(text: str | None, url: str, content_type: str) -> dict[str, Any]:
@@ -359,21 +489,13 @@ def t_seo_audit_local_repo(
     clean_domain = re.sub(r"^https?://", "", clean_domain).split("/", 1)[0] or "example.com"
     base_url = f"https://{clean_domain}"
 
-    html_path, html_text = _locate_local_asset(root, ("index.html",))
-    robots_path, robots_text = _locate_local_asset(root, ("robots.txt",))
-    sitemap_path, sitemap_text = _locate_local_asset(root, ("sitemap.xml",))
-    sitemap_alt_used = False
-    if sitemap_text is None:
-        sitemap_path, sitemap_text = _locate_local_asset(root, ("sitemap-index.xml",))
-        if sitemap_text is not None:
-            sitemap_alt_used = True
-    llms_path, llms_text = _locate_local_asset(root, ("llms.txt",))
-    llms_full_path, llms_full_text = _locate_local_asset(root, ("llms-full.txt",))
-
-    if html_text is None:
-        raise ValueError(
-            f"No index.html found under {root} (checked root, public/, dist/, static/, out/, website/, docs/)."
-        )
+    primary_dir, assets = _locate_local_repo_assets(root)
+    html_path, html_text = assets["index.html"]
+    robots_path, robots_text = assets["robots.txt"]
+    sitemap_path, sitemap_text = assets["sitemap"]
+    sitemap_alt_used = assets["sitemap_alt_used"][1] is not None
+    llms_path, llms_text = assets["llms.txt"]
+    llms_full_path, llms_full_text = assets["llms-full.txt"]
 
     result = audit_site.score_audit_payload(
         domain=clean_domain,
@@ -386,7 +508,7 @@ def t_seo_audit_local_repo(
         llms_full=_local_resp(llms_full_text, base_url + "/llms-full.txt", "text/markdown; charset=utf-8"),
         md=_local_resp(None, base_url + "/", "text/markdown; charset=utf-8"),
         ssl_days=90,
-        ssl_issuer="Offline Local Audit (TLS skipped)",
+        ssl_issuer="Offline Local Audit (TLS simulated)",
         ssl_error=None,
         region_focus=rf,
     )
@@ -395,12 +517,15 @@ def t_seo_audit_local_repo(
         if p is None:
             return "missing"
         try:
-            return str(p.relative_to(root)).replace("\\", "/")
+            rel = str(p.relative_to(root)).replace("\\", "/")
+            return rel or "."
         except ValueError:
             return str(p)
 
     header = [
-        f"> **Offline Local Repo Audit:** `{root}` (TLS & live `Accept: text/markdown` checks are simulated/skipped offline)",
+        f"> **Offline Local Repo Audit:** `{root}` (primary dir: `{_rel(primary_dir)}`)",
+        "> **Offline Score Caveats:** `HTTPS / SSL Certificate` (3 pts) and `TTFB Latency` (4 pts) are simulated as Pass (N/A offline); "
+        "`Accept: text/markdown` (4 pts) is skipped (`0/4`, N/A without an HTTP server). Live production scores may differ.",
         f"> **Files Detected:** `index.html={_rel(html_path)}` · `robots.txt={_rel(robots_path)}` · "
         f"`sitemap={_rel(sitemap_path)}` · `llms.txt={_rel(llms_path)}` · `llms-full.txt={_rel(llms_full_path)}`",
         "",
@@ -454,18 +579,12 @@ def t_seo_bot_log_summary(
         path = "/"
         ua = ""
 
-        if "\t" in line:
-            parts = line.split("\t")
-            if len(parts) >= 9:
-                domain = (parts[1] or "default").strip().lower().split(":", 1)[0]
-                try:
-                    status = int(parts[3])
-                except ValueError:
-                    continue
-                path = (parts[5] or "/").split("?", 1)[0][:200] or "/"
-                ua = parts[8]
-            else:
-                continue
+        tsv_parts = line.split("\t") if "\t" in line else None
+        if tsv_parts is not None and len(tsv_parts) >= 9 and _STATUS_3DIGIT_RE.match(tsv_parts[3].strip()):
+            domain = (tsv_parts[1] or "default").strip().lower().split(":", 1)[0]
+            status = int(tsv_parts[3].strip())
+            path = (tsv_parts[5] or "/").split("?", 1)[0][:200] or "/"
+            ua = tsv_parts[8]
         else:
             m = COMBINED_LOG_RE.match(line)
             if not m:
@@ -565,9 +684,11 @@ TOOLS: list[dict[str, Any]] = [
             "(scored SEO 50 + GEO 50 = 100) on any live http:// or https:// URL. Checks HTTP/TLS, TTFB, "
             "Title/Description, Canonical, H1, Open Graph/Twitter Cards, hreflang, robots.txt AI crawler policy "
             "(OAI-SearchBot, GPTBot, PerplexityBot, ClaudeBot, Claude-SearchBot, Google-Extended), sitemap.xml, "
-            "llms.txt, llms-full.txt, JSON-LD, SSR text density, and Accept: text/markdown negotiation. "
+            "llms.txt, llms-full.txt, JSON-LD, SSR text density, and Accept: text/markdown negotiation "
+            "(requested at the exact URL path you pass; site-wide assets robots.txt, sitemap.xml, llms.txt, "
+            "llms-full.txt are always fetched from the origin root). "
             "Returns a Markdown scorecard or structured JSON with P0/P1/P2 fixes. "
-            "（对任意公网 URL 执行 14 项 SEO+GEO 100 分实时体检，输出 Markdown 报告或 JSON 及 P0/P1/P2 修复建议。）"
+            "（对任意公网 URL 执行 14 项 SEO+GEO 100 分实时体检，子路径保留用于页面与 Markdown 探测，站点级资产始终从根路径拉取。）"
         ),
         "inputSchema": {
             "type": "object",
@@ -643,8 +764,9 @@ TOOLS: list[dict[str, Any]] = [
         "name": "seo_inspect_asset",
         "description": (
             "Fetch and analyze a specific SEO/GEO asset from a live website: 'robots.txt' (with AI crawler allow/block analysis), "
-            "'sitemap.xml' (auto-falls back to /sitemap-index.xml, counts URLs and lists samples), 'llms.txt', 'llms-full.txt', "
-            "or 'markdown' (probes Accept: text/markdown content negotiation on '/'). "
+            "'sitemap.xml' (auto-falls back to /sitemap-index.xml, counts URLs and lists samples), 'llms.txt', 'llms-full.txt' "
+            "(always fetched from the origin root), or 'markdown' (probes Accept: text/markdown content negotiation on the exact "
+            "URL path you pass). "
             "（拉取并解析目标站的 robots.txt、sitemap.xml、llms.txt、llms-full.txt 或 Markdown 内容协商响应。）"
         ),
         "inputSchema": {
@@ -684,8 +806,9 @@ TOOLS: list[dict[str, Any]] = [
         "name": "seo_audit_local_repo",
         "description": (
             "Run an offline, read-only 14-point SEO & GEO audit against a local website repository or build output directory "
-            "(automatically searches root, public/, dist/, static/, out/, website/, docs/ for index.html, robots.txt, "
-            "sitemap.xml, llms.txt, and llms-full.txt). Ideal for pre-deploy checks without network access. "
+            "(prioritizes the first directory with index.html across root, dist/, build/, out/, .output/public/, public/, static/, "
+            "website/, docs/, then resolves site assets from the same directory before falling back to public/ and root). "
+            "Ideal for pre-deploy checks without network access. "
             "（离线只读审计本地前端/静态网站目录的 SEO 与 GEO 完整度，无需联网，适合上线前自检。）"
         ),
         "inputSchema": {
@@ -753,9 +876,131 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 
+_TOOL_MAP: dict[str, dict[str, Any]] = {tool["name"]: tool for tool in TOOLS}
+
+
+def _truncate_json_output(text: str, max_chars: int) -> str:
+    try:
+        obj = json.loads(text)
+    except (ValueError, TypeError):
+        return json.dumps({"_truncated": True, "error": "Output exceeded maximum length."}, ensure_ascii=False)
+
+    if not isinstance(obj, dict):
+        return json.dumps({"_truncated": True, "error": "Output exceeded maximum length."}, ensure_ascii=False)
+
+    obj["_truncated"] = True
+
+    def _dump(compact: bool) -> str:
+        if compact:
+            return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+        return json.dumps(obj, ensure_ascii=False, indent=2)
+
+    out = _dump(compact=False)
+    if len(out) <= max_chars:
+        return out
+    out = _dump(compact=True)
+    if len(out) <= max_chars:
+        return out
+
+    # Step 1: shorten verbose detail/finding/meta strings
+    checks = obj.get("checks")
+    if isinstance(checks, dict):
+        for key in ("description", "title", "canonical", "server_header"):
+            val = checks.get(key)
+            if isinstance(val, str) and len(val) > 80:
+                checks[key] = val[:77] + "..."
+        h1_list = checks.get("h1_list")
+        if isinstance(h1_list, list):
+            checks["h1_list"] = [str(x)[:60] for x in h1_list[:3]]
+        hreflangs = checks.get("hreflangs")
+        if isinstance(hreflangs, list) and len(hreflangs) > 10:
+            checks["hreflangs"] = hreflangs[:10]
+        out = _dump(compact=True)
+        if len(out) <= max_chars:
+            return out
+
+    issues = obj.get("issues")
+    if isinstance(issues, list):
+        for issue in issues:
+            if isinstance(issue, dict) and isinstance(issue.get("detail"), str) and len(issue["detail"]) > 120:
+                issue["detail"] = issue["detail"][:117] + "..."
+            if isinstance(issue, dict) and isinstance(issue.get("title"), str) and len(issue["title"]) > 80:
+                issue["title"] = issue["title"][:77] + "..."
+        out = _dump(compact=True)
+        if len(out) <= max_chars:
+            return out
+
+    breakdown = obj.get("breakdown")
+    if isinstance(breakdown, list):
+        for item in breakdown:
+            if isinstance(item, dict) and isinstance(item.get("finding"), str) and len(item["finding"]) > 80:
+                item["finding"] = item["finding"][:77] + "..."
+        out = _dump(compact=True)
+        if len(out) <= max_chars:
+            return out
+
+    # Step 2: drop trailing issues while recording count
+    if isinstance(issues, list):
+        omitted = 0
+        while issues and len(_dump(compact=True)) > max_chars:
+            issues.pop()
+            omitted += 1
+            obj["_truncated_issues_omitted"] = omitted
+        out = _dump(compact=True)
+        if len(out) <= max_chars:
+            return out
+
+    # Step 3: drop optional verbose sections if still over budget
+    for drop_key in ("checks", "breakdown", "issues"):
+        if drop_key in obj:
+            obj.pop(drop_key, None)
+            out = _dump(compact=True)
+            if len(out) <= max_chars:
+                return out
+
+    # Step 4: minimal guaranteed-valid JSON summary
+    minimal = {
+        "_truncated": True,
+        "domain": obj.get("domain"),
+        "overall_score": obj.get("overall_score"),
+        "seo_score": obj.get("seo_score"),
+        "geo_score": obj.get("geo_score"),
+        "http_status": obj.get("http_status"),
+    }
+    return json.dumps(minimal, ensure_ascii=False, separators=(",", ":"))
+
+
+def _truncate_tool_output(text: str, *, expect_json: bool = False, max_chars: int | None = None) -> str:
+    limit = MAX_TOOL_OUTPUT_CHARS if max_chars is None else max_chars
+    if len(text) <= limit:
+        return text
+    if expect_json:
+        return _truncate_json_output(text, limit)
+    note = f"\n\n*(output truncated at {limit} chars)*"
+    budget = max(0, limit - len(note))
+    head = text[:budget]
+    last_nl = head.rfind("\n")
+    if last_nl >= budget // 2:
+        head = head[:last_nl]
+    return head + note
+
+
+def _validate_tool_arguments(name: str, args_dict: dict[str, Any]) -> None:
+    tool_def = _TOOL_MAP.get(name)
+    if tool_def is None:
+        raise ValueError(f"Unknown tool: {name}")
+    schema = tool_def.get("inputSchema") or {}
+    if schema.get("additionalProperties") is False:
+        allowed_keys = set((schema.get("properties") or {}).keys())
+        unknown = sorted(k for k in args_dict.keys() if k not in allowed_keys)
+        if unknown:
+            raise ValueError(f"Unknown argument(s) for '{name}': {', '.join(unknown)}")
+
+
 def dispatch(name: str, args_dict: dict[str, Any]) -> str:
     if not isinstance(args_dict, dict):
         raise ValueError("Tool arguments must be a JSON object.")
+    _validate_tool_arguments(name, args_dict)
     if name == "seo_geo_audit":
         return t_seo_geo_audit(
             url=args_dict.get("url", ""),
@@ -800,11 +1045,14 @@ def handle(msg: Any) -> dict[str, Any] | None:
     mid = msg.get("id")
 
     if method == "initialize":
+        params = msg.get("params")
+        req_proto = params.get("protocolVersion") if isinstance(params, dict) else None
+        negotiated = req_proto if (isinstance(req_proto, str) and req_proto in SUPPORTED_PROTOCOLS) else PROTO
         return {
             "jsonrpc": "2.0",
             "id": mid,
             "result": {
-                "protocolVersion": PROTO,
+                "protocolVersion": negotiated,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
                 "instructions": SERVER_INSTRUCTIONS,
@@ -815,7 +1063,8 @@ def handle(msg: Any) -> dict[str, Any] | None:
     if method == "tools/list":
         return {"jsonrpc": "2.0", "id": mid, "result": {"tools": TOOLS}}
     if method == "tools/call":
-        params = msg.get("params") or {}
+        raw_params = msg.get("params")
+        params = {} if raw_params is None else raw_params
         if not isinstance(params, dict):
             return {
                 "jsonrpc": "2.0",
@@ -824,12 +1073,20 @@ def handle(msg: Any) -> dict[str, Any] | None:
             }
         try:
             tool_name = str(params.get("name", ""))
-            text = dispatch(tool_name, params.get("arguments") or {})
+            raw_args = params.get("arguments")
+            args_obj = {} if raw_args is None else raw_args
+            text = dispatch(tool_name, args_obj)
+            expect_json = (
+                tool_name == "seo_geo_audit"
+                and isinstance(args_obj, dict)
+                and str(args_obj.get("format", "markdown")).strip().lower() == "json"
+            )
+            bounded = _truncate_tool_output(text, expect_json=expect_json)
             return {
                 "jsonrpc": "2.0",
                 "id": mid,
                 "result": {
-                    "content": [{"type": "text", "text": text[:MAX_TOOL_OUTPUT_CHARS]}],
+                    "content": [{"type": "text", "text": bounded}],
                     "isError": False,
                 },
             }
@@ -875,6 +1132,13 @@ def main(argv: list[str] | None = None) -> int:
         try:
             msg = json.loads(line)
         except ValueError:
+            parse_err = {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32700, "message": "Parse error"},
+            }
+            sys.stdout.write(json.dumps(parse_err, ensure_ascii=False) + "\n")
+            sys.stdout.flush()
             continue
         try:
             resp = handle(msg)

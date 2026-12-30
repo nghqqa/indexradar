@@ -1,6 +1,10 @@
+import io
 import json
+import os
+import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -106,14 +110,52 @@ def _fake_audit_result(domain: str, overall: int, seo: int, geo: int, ttfb: int 
 
 
 class TestIndexRadarMcpProtocol(unittest.TestCase):
-    def test_initialize_and_server_instructions(self):
-        resp = mcp_server.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
-        self.assertIsNotNone(resp)
-        result = resp["result"]
-        self.assertEqual(result["protocolVersion"], mcp_server.PROTO)
-        self.assertEqual(result["serverInfo"]["name"], "indexradar")
-        self.assertIn("seo_geo_audit", result["instructions"])
-        self.assertIn("seo_bot_log_summary", result["instructions"])
+    def test_initialize_and_protocol_negotiation(self):
+        for ver in ("2025-06-18", "2025-03-26", "2024-11-05"):
+            resp = mcp_server.handle({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"protocolVersion": ver},
+            })
+            self.assertIsNotNone(resp)
+            result = resp["result"]
+            self.assertEqual(result["protocolVersion"], ver)
+            self.assertEqual(result["serverInfo"]["name"], "indexradar")
+            self.assertIn("seo_geo_audit", result["instructions"])
+            self.assertIn("seo_bot_log_summary", result["instructions"])
+
+        fallback = mcp_server.handle({
+            "jsonrpc": "2.0",
+            "id": 11,
+            "method": "initialize",
+            "params": {"protocolVersion": "2099-01-01"},
+        })
+        self.assertEqual(fallback["result"]["protocolVersion"], "2025-06-18")
+
+        default_resp = mcp_server.handle({"jsonrpc": "2.0", "id": 12, "method": "initialize", "params": {}})
+        self.assertEqual(default_resp["result"]["protocolVersion"], mcp_server.PROTO)
+
+    def test_import_does_not_load_backend_config(self):
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(REPO_ROOT / "backend")
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import sys, mcp_server; "
+                "assert 'config' not in sys.modules, 'config leaked'; "
+                "assert 'backend.config' not in sys.modules, 'backend.config leaked'; "
+                "print('OK')",
+            ],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(proc.stdout.strip(), "OK")
+        self.assertEqual(mcp_server.KEY_AI_BOTS, mcp_server.audit_site.KEY_AI_BOTS)
 
     def test_tools_list_schemas_and_annotations(self):
         resp = mcp_server.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
@@ -156,6 +198,68 @@ class TestIndexRadarMcpProtocol(unittest.TestCase):
         self.assertTrue(resp["result"]["isError"])
         self.assertIn("Unknown tool", resp["result"]["content"][0]["text"])
 
+    def test_additional_properties_and_non_object_arguments_rejected(self):
+        unknown_arg = mcp_server.handle({
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "tools/call",
+            "params": {"name": "seo_geo_audit", "arguments": {"url": "https://example.com", "bogus": 123}},
+        })
+        self.assertTrue(unknown_arg["result"]["isError"])
+        self.assertIn("Unknown argument", unknown_arg["result"]["content"][0]["text"])
+
+        for bad_args in ([], "not-an-object", 123, False):
+            resp = mcp_server.handle({
+                "jsonrpc": "2.0",
+                "id": 7,
+                "method": "tools/call",
+                "params": {"name": "seo_geo_audit", "arguments": bad_args},
+            })
+            self.assertTrue(resp["result"]["isError"], msg=f"Should reject arguments={bad_args!r}")
+            self.assertIn("JSON object", resp["result"]["content"][0]["text"])
+
+    def test_main_returns_parse_error_for_invalid_json(self):
+        fake_stdin = io.StringIO("{not-valid-json\n")
+        fake_stdout = io.StringIO()
+        with patch.object(sys, "stdin", fake_stdin), patch.object(sys, "stdout", fake_stdout):
+            code = mcp_server.main([])
+        self.assertEqual(code, 0)
+        payload = json.loads(fake_stdout.getvalue().strip())
+        self.assertEqual(payload["jsonrpc"], "2.0")
+        self.assertIsNone(payload["id"])
+        self.assertEqual(payload["error"]["code"], -32700)
+
+    def test_max_output_truncation_keeps_json_valid_and_marks_markdown(self):
+        huge_issues = [
+            {
+                "priority": "P1",
+                "category": "seo",
+                "title": f"Issue {i}",
+                "detail": "X" * 200,
+            }
+            for i in range(40)
+        ]
+        big_result = _fake_audit_result("example.com", 55, 30, 25, issues=huge_issues)
+        with patch.object(mcp_server.audit_site, "audit_url", return_value=big_result), \
+             patch.object(mcp_server, "MAX_TOOL_OUTPUT_CHARS", 1200):
+            resp = mcp_server.handle({
+                "jsonrpc": "2.0",
+                "id": 8,
+                "method": "tools/call",
+                "params": {"name": "seo_geo_audit", "arguments": {"url": "https://example.com", "format": "json"}},
+            })
+            self.assertFalse(resp["result"]["isError"])
+            text = resp["result"]["content"][0]["text"]
+            self.assertLessEqual(len(text), 1200)
+            parsed = json.loads(text)
+            self.assertIs(parsed.get("_truncated"), True)
+
+        long_md = "\n".join(f"- line {i}: " + ("A" * 50) for i in range(60))
+        with patch.object(mcp_server, "MAX_TOOL_OUTPUT_CHARS", 500):
+            truncated_md = mcp_server._truncate_tool_output(long_md, expect_json=False)
+            self.assertLessEqual(len(truncated_md), 500)
+            self.assertIn("*(output truncated at 500 chars)*", truncated_md)
+
 
 class TestIndexRadarMcpTools(unittest.TestCase):
     @patch.object(mcp_server.audit_site, "audit_url")
@@ -170,24 +274,57 @@ class TestIndexRadarMcpTools(unittest.TestCase):
         self.assertEqual(parsed["overall_score"], 96)
 
     @patch.object(mcp_server.audit_site, "audit_url")
-    def test_seo_geo_compare(self, mock_audit):
-        mock_audit.side_effect = [
-            _fake_audit_result("a.example.com", 98, 48, 50, ttfb=80),
-            _fake_audit_result(
+    def test_seo_geo_compare_concurrent_dedup_error_and_none_ttfb(self, mock_audit):
+        barrier = threading.Barrier(2, timeout=3.0)
+
+        def _fake_by_url(url: str, **kwargs):
+            barrier.wait()
+            if "a.example.com" in url:
+                return _fake_audit_result("a.example.com", 98, 48, 50, ttfb=80)
+            return _fake_audit_result(
                 "b.example.com",
                 72,
                 40,
                 32,
                 ttfb=650,
                 issues=[{"priority": "P0", "category": "geo", "title": "Missing /llms.txt", "detail": "Add llms.txt"}],
-            ),
-        ]
-        out = mcp_server.dispatch("seo_geo_compare", {"urls": ["https://a.example.com", "https://b.example.com"]})
+            )
+
+        mock_audit.side_effect = _fake_by_url
+        out = mcp_server.dispatch(
+            "seo_geo_compare",
+            {"urls": ["https://a.example.com", "https://a.example.com/", "https://b.example.com"]},
+        )
+        self.assertEqual(mock_audit.call_count, 2)
         self.assertIn("Benchmark Leader: `a.example.com` (98/100)", out)
         self.assertIn("Missing /llms.txt", out)
 
+        with self.assertRaises(ValueError):
+            mcp_server.dispatch("seo_geo_compare", {"urls": ["https://example.com", "https://example.com/"]})
+
+        # Single-site exception tolerance + http_status=None / ttfb_ms=None sorting
+        def _fake_with_failure(url: str, **kwargs):
+            if "fail.example.com" in url:
+                raise RuntimeError("boom timeout")
+            if "ok-zero.example.com" in url:
+                res = _fake_audit_result("ok-zero.example.com", 0, 0, 0, ttfb=None)
+                res["http_status"] = 500
+                return res
+            return _fake_audit_result("good.example.com", 90, 45, 45, ttfb=110)
+
+        mock_audit.side_effect = _fake_with_failure
+        out2 = mcp_server.dispatch(
+            "seo_geo_compare",
+            {"urls": ["https://fail.example.com", "https://ok-zero.example.com", "https://good.example.com"]},
+        )
+        self.assertIn("`good.example.com`", out2)
+        self.assertIn("`fail.example.com`", out2)
+        self.assertIn("`ERR` / n/a", out2)
+        # Same score 0: successful HTTP response ranks before http_status=None
+        self.assertLess(out2.index("| `ok-zero.example.com` |"), out2.index("| `fail.example.com` |"))
+
     @patch.object(mcp_server.audit_site, "fetch_url")
-    def test_seo_inspect_asset_robots_and_sitemap(self, mock_fetch):
+    def test_seo_inspect_asset_robots_sitemap_markdown_and_fence(self, mock_fetch):
         mock_fetch.return_value = {
             "status": 200,
             "url": "https://example.com/robots.txt",
@@ -196,9 +333,11 @@ class TestIndexRadarMcpTools(unittest.TestCase):
             "text": SAMPLE_ROBOTS,
             "error": None,
         }
-        out = mcp_server.dispatch("seo_inspect_asset", {"url": "https://example.com", "asset": "robots.txt"})
+        out = mcp_server.dispatch("seo_inspect_asset", {"url": "https://example.com/zh/", "asset": "robots.txt"})
+        self.assertEqual(mock_fetch.call_args.args[0], "https://example.com/robots.txt")
         self.assertIn("explicit AI allows=6", out)
         self.assertIn("blocked AI bots=none", out)
+        self.assertIn("declares sitemap=yes", out)
 
         mock_fetch.return_value = {
             "status": 200,
@@ -211,6 +350,78 @@ class TestIndexRadarMcpTools(unittest.TestCase):
         sm = mcp_server.dispatch("seo_inspect_asset", {"url": "https://example.com", "asset": "sitemap.xml"})
         self.assertIn("12 URLs", sm)
         self.assertIn("https://example.com/p0/", sm)
+
+        # Subpath preserved for markdown negotiation + dynamic fence for embedded backticks
+        mock_fetch.return_value = {
+            "status": 200,
+            "url": "https://example.com/zh/",
+            "ms": 30,
+            "headers": {"content-type": "text/markdown; charset=utf-8"},
+            "text": "# Guide\n\n```bash\necho hello\n```\n",
+            "error": None,
+        }
+        md_out = mcp_server.dispatch("seo_inspect_asset", {"url": "https://example.com/zh/", "asset": "markdown"})
+        self.assertEqual(mock_fetch.call_args.args[0], "https://example.com/zh/")
+        self.assertIn("Markdown Negotiation Supported:** yes", md_out)
+        self.assertIn("````text", md_out)
+        self.assertIn("```bash", md_out)
+
+    @patch.object(mcp_server.audit_site, "fetch_url")
+    @patch.object(mcp_server.audit_site, "_check_ssl_cert", return_value=(90, "TestCA", None))
+    def test_audit_url_preserves_subpath_and_fetches_root_assets(self, _mock_ssl, mock_fetch):
+        requested_urls: list[str] = []
+
+        def _fake_fetch(url: str, allowed_host: str, timeout: float = 10.0, extra_headers=None):
+            requested_urls.append(url)
+            if extra_headers and "text/markdown" in extra_headers.get("Accept", ""):
+                return {"status": 200, "url": url, "ms": 20, "headers": {"content-type": "text/markdown"}, "text": "# zh", "error": None}
+            if url.endswith("/robots.txt"):
+                return {"status": 200, "url": url, "ms": 20, "headers": {"content-type": "text/plain"}, "text": SAMPLE_ROBOTS, "error": None}
+            if url.endswith("/sitemap.xml"):
+                return {"status": 200, "url": url, "ms": 20, "headers": {"content-type": "application/xml"}, "text": SAMPLE_SITEMAP, "error": None}
+            if url.endswith("/llms.txt"):
+                return {"status": 200, "url": url, "ms": 20, "headers": {"content-type": "text/markdown"}, "text": SAMPLE_LLMS, "error": None}
+            if url.endswith("/llms-full.txt"):
+                return {"status": 200, "url": url, "ms": 20, "headers": {"content-type": "text/markdown"}, "text": SAMPLE_LLMS_FULL, "error": None}
+            return {"status": 200, "url": url, "ms": 30, "headers": {"content-type": "text/html"}, "text": SAMPLE_HTML, "error": None}
+
+        mock_fetch.side_effect = _fake_fetch
+        result = mcp_server.audit_site.audit_url("https://example.com/zh/?ref=test#section")
+        self.assertEqual(result["url"], "https://example.com/zh/?ref=test")
+        self.assertIn("https://example.com/zh/?ref=test", requested_urls)
+        self.assertIn("https://example.com/robots.txt", requested_urls)
+        self.assertIn("https://example.com/sitemap.xml", requested_urls)
+        self.assertIn("https://example.com/llms.txt", requested_urls)
+        self.assertIn("https://example.com/llms-full.txt", requested_urls)
+
+    def test_ssrf_blocking_and_opt_in_override(self):
+        blocked_urls = [
+            "http://127.0.0.1/",
+            "http://localhost:8080/",
+            "http://sub.localhost/",
+            "http://router.local/",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://[::1]/",
+            "http://[::ffff:127.0.0.1]/",
+            "http://10.0.0.1/",
+            "http://172.16.0.5/",
+            "http://192.168.1.10/",
+            "http://0.0.0.0/",
+        ]
+        with patch.dict(os.environ, {"INDEXRADAR_ALLOW_PRIVATE_NET": ""}, clear=False):
+            for bad in blocked_urls:
+                with self.assertRaises(ValueError, msg=f"SSRF should block {bad}"):
+                    mcp_server.audit_site.validate_target_url(bad)
+
+            # DNS resolution pointing to private IP must also be blocked
+            fake_addrinfo = [(2, 1, 6, "", ("169.254.169.254", 0))]
+            with patch.object(mcp_server.audit_site.socket, "getaddrinfo", return_value=fake_addrinfo):
+                with self.assertRaises(ValueError):
+                    mcp_server.audit_site._assert_public_host("metadata.example.com", 80, resolve_dns=True)
+
+        with patch.dict(os.environ, {"INDEXRADAR_ALLOW_PRIVATE_NET": "1"}, clear=False):
+            scheme, host, origin, port = mcp_server.audit_site.validate_target_url("http://127.0.0.1:8080/health")
+            self.assertEqual((scheme, host, origin, port), ("http", "127.0.0.1", "http://127.0.0.1:8080", 8080))
 
     def test_seo_audit_local_repo(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -225,8 +436,24 @@ class TestIndexRadarMcpTools(unittest.TestCase):
 
             report = mcp_server.dispatch("seo_audit_local_repo", {"path": str(root), "domain": "example.com"})
             self.assertIn("Offline Local Repo Audit", report)
+            self.assertIn("Offline Score Caveats", report)
             self.assertIn("public/index.html", report)
             self.assertIn("96/100", report)
+
+        # Primary dir (dist/) assets take priority over public/ fallback
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dist = root / "dist"
+            pub = root / "public"
+            dist.mkdir()
+            pub.mkdir()
+            (dist / "index.html").write_text(SAMPLE_HTML, encoding="utf-8")
+            (dist / "robots.txt").write_text(SAMPLE_ROBOTS, encoding="utf-8")
+            (pub / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
+            (pub / "llms.txt").write_text(SAMPLE_LLMS, encoding="utf-8")
+            report = mcp_server.dispatch("seo_audit_local_repo", {"path": str(root), "domain": "example.com"})
+            self.assertIn("robots.txt=dist/robots.txt", report)
+            self.assertIn("llms.txt=public/llms.txt", report)
 
     def test_seo_bot_log_summary_tsv_and_combined(self):
         sample_log = "\n".join([
@@ -234,6 +461,7 @@ class TestIndexRadarMcpTools(unittest.TestCase):
             "2026-12-30T08:01:02+08:00\texample.com\t198.51.100.2\t200\tGET\t/llms.txt\t0.008\t-\tMozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.4; +https://openai.com/gptbot)",
             "2026-12-30T08:02:03+08:00\texample.com\t198.51.100.3\t404\tGET\t/missing-page\t0.005\t-\tMozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
             '198.51.100.4 - - [30/Dec/2026:08:03:04 +0800] "GET / HTTP/1.1" 400 385 "-" "Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)"',
+            '198.51.100.6 - - [30/Dec/2026:08:03:10 +0800] "GET /cached HTTP/1.1" 304 - "-" "Mozilla/5.0 (compatible; Bingbot/2.0)\tExtra"',
             '198.51.100.5 - - [30/Dec/2026:08:04:05 +0800] "GET / HTTP/1.1" 200 1234 "-" "Mozilla/5.0 Chrome/131.0.0.0"',
         ]) + "\n"
 
@@ -241,12 +469,13 @@ class TestIndexRadarMcpTools(unittest.TestCase):
             log_file = Path(tmp) / "access.log"
             log_file.write_text(sample_log, encoding="utf-8")
             summary = mcp_server.dispatch("seo_bot_log_summary", {"log_path": str(log_file)})
-            self.assertIn("Total Bot Hits:** **4**", summary)
+            self.assertIn("Total Bot Hits:** **5**", summary)
             self.assertIn("AI Bots: **2**", summary)
-            self.assertIn("Global Search: **1**", summary)
+            self.assertIn("Global Search: **2**", summary)
             self.assertIn("CN Search: **1**", summary)
             self.assertIn("Total 4xx/5xx Crawler Errors:** **2**", summary)
             self.assertIn("ClaudeBot", summary)
+            self.assertIn("Bingbot", summary)
             self.assertIn("/missing-page", summary)
             self.assertIn("Baiduspider", summary)
 

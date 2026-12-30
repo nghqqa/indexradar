@@ -7,10 +7,13 @@ environment secret reads, or requests outside the user-specified target domain.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import argparse
 import datetime
 import html.parser
+import ipaddress
 import json
+import os
 import re
 import socket
 import ssl
@@ -60,6 +63,75 @@ def _hosts_match(origin_host: str, candidate_host: str) -> bool:
     return a_bare == b_bare
 
 
+def _allow_private_net() -> bool:
+    return os.getenv("INDEXRADAR_ALLOW_PRIVATE_NET", "").strip().lower() in ("1", "true", "yes")
+
+
+def _is_blocked_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+        if _is_blocked_ip(ip_obj.ipv4_mapped):
+            return True
+    return bool(
+        ip_obj.is_private
+        or ip_obj.is_loopback
+        or ip_obj.is_link_local
+        or ip_obj.is_multicast
+        or ip_obj.is_reserved
+        or ip_obj.is_unspecified
+    )
+
+
+def _is_blocked_hostname(host: str) -> bool:
+    clean = host.strip().lower().strip("[]").rstrip(".")
+    return clean == "localhost" or clean.endswith(".localhost") or clean.endswith(".local")
+
+
+def _assert_public_host(host: str, port: int | None = None, *, resolve_dns: bool = False) -> None:
+    """Block loopback, private, link-local (incl. cloud metadata), multicast, reserved, and unspecified targets."""
+    if _allow_private_net():
+        return
+    clean = host.strip().lower().strip("[]").rstrip(".")
+    if not clean:
+        raise ValueError("URL is missing a valid hostname.")
+    if _is_blocked_hostname(clean):
+        raise ValueError(
+            f"Blocked local/internal hostname '{host}'. "
+            "Set INDEXRADAR_ALLOW_PRIVATE_NET=1 only for trusted local debugging."
+        )
+    try:
+        ip_obj = ipaddress.ip_address(clean.split("%", 1)[0])
+    except ValueError:
+        ip_obj = None
+    if ip_obj is not None:
+        if _is_blocked_ip(ip_obj):
+            raise ValueError(
+                f"Blocked private/reserved IP address '{host}'. "
+                "Set INDEXRADAR_ALLOW_PRIVATE_NET=1 only for trusted local debugging."
+            )
+        return
+    if not resolve_dns:
+        return
+    try:
+        infos = socket.getaddrinfo(clean, port or 0, type=socket.SOCK_STREAM)
+    except socket.gaierror:
+        # Let normal request execution report DNS resolution failures cleanly.
+        return
+    for info in infos:
+        addr = info[4][0]
+        if not isinstance(addr, str):
+            continue
+        addr_clean = addr.split("%", 1)[0]
+        try:
+            resolved_ip = ipaddress.ip_address(addr_clean)
+        except ValueError:
+            continue
+        if _is_blocked_ip(resolved_ip):
+            raise ValueError(
+                f"Blocked host '{host}' resolving to private/reserved IP '{addr_clean}'. "
+                "Set INDEXRADAR_ALLOW_PRIVATE_NET=1 only for trusted local debugging."
+            )
+
+
 def validate_target_url(raw_url: str) -> tuple[str, str, str, int | None]:
     """Validate URL and return (scheme, host, base_origin, explicit_port)."""
     candidate = raw_url.strip()
@@ -83,12 +155,25 @@ def validate_target_url(raw_url: str) -> tuple[str, str, str, int | None]:
         raise ValueError(f"Invalid port in URL: {exc}") from exc
 
     norm_host = _normalize_host(host)
+    _assert_public_host(norm_host, port, resolve_dns=False)
     default_port = 443 if scheme == "https" else 80
     netloc = f"{norm_host}:{port}" if (port and port != default_port) else norm_host
     if ":" in norm_host and not norm_host.startswith("["):
         netloc = f"[{norm_host}]:{port}" if (port and port != default_port) else f"[{norm_host}]"
     base_origin = f"{scheme}://{netloc}"
     return scheme, norm_host, base_origin, port
+
+
+def normalize_target_url(raw_url: str) -> str:
+    """Return normalized http(s) URL preserving path and query (fragment stripped)."""
+    _, _, base_origin, _ = validate_target_url(raw_url)
+    parsed = urlparse(raw_url.strip())
+    path = parsed.path or "/"
+    if not path.startswith("/"):
+        path = "/" + path
+    if parsed.query:
+        return f"{base_origin}{path}?{parsed.query}"
+    return f"{base_origin}{path}"
 
 
 class _SameSiteRedirectHandler(HTTPRedirectHandler):
@@ -112,6 +197,10 @@ class _SameSiteRedirectHandler(HTTPRedirectHandler):
         target_host = parsed.hostname or ""
         if not _hosts_match(self.allowed_host, target_host):
             raise URLError(f"Blocked cross-host redirect to '{target_host}'.")
+        try:
+            _assert_public_host(target_host, parsed.port, resolve_dns=True)
+        except ValueError as exc:
+            raise URLError(str(exc)) from exc
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -345,6 +434,7 @@ def extract_sitemap_count(xml_text: str) -> tuple[int, bool]:
 def _check_ssl_cert(hostname: str, port: int = 443, timeout: float = 6.0) -> tuple[int | None, str | None, str | None]:
     """Inspect TLS certificate expiry and issuer using strict default verification."""
     try:
+        _assert_public_host(hostname, port, resolve_dns=True)
         ctx = ssl.create_default_context()
         with socket.create_connection((hostname, port), timeout=timeout) as sock:
             with ctx.wrap_socket(sock, server_hostname=hostname) as ssock:
@@ -407,6 +497,9 @@ def fetch_url(
     req = Request(url, headers=headers, method="GET")
     t0 = time.perf_counter()
     try:
+        parsed_req = urlparse(url)
+        if parsed_req.hostname:
+            _assert_public_host(parsed_req.hostname, parsed_req.port, resolve_dns=True)
         with opener.open(req, timeout=timeout) as resp:
             raw = resp.read(MAX_RESPONSE_BYTES + 1)
             truncated = len(raw) > MAX_RESPONSE_BYTES
@@ -442,7 +535,7 @@ def fetch_url(
             "truncated": False,
             "error": None,
         }
-    except (URLError, ssl.SSLError, OSError, TimeoutError) as exc:
+    except (URLError, ssl.SSLError, OSError, TimeoutError, ValueError) as exc:
         ms = int((time.perf_counter() - t0) * 1000)
         reason = getattr(exc, "reason", exc)
         return {
@@ -1039,19 +1132,49 @@ def score_audit_payload(
 
 
 def audit_url(raw_url: str, timeout: float = DEFAULT_TIMEOUT, region_focus: str = "global") -> dict[str, Any]:
-    """Run a live, read-only 14-point SEO & GEO audit against an http/https URL."""
+    """Run a live, read-only 14-point SEO & GEO audit against an http/https URL.
+
+    HTML and Accept: text/markdown negotiation are requested at the normalized
+    target URL (preserving any subpath/query), while site-wide assets
+    (/robots.txt, /sitemap.xml, /llms.txt, /llms-full.txt) are fetched from the
+    origin root.
+    """
     scheme, host, base_origin, port = validate_target_url(raw_url)
+    page_url = normalize_target_url(raw_url)
     clamped_timeout = max(2.0, min(30.0, float(timeout)))
 
     ssl_days: int | None = None
     ssl_issuer: str | None = None
     ssl_error: str | None = None
-    if scheme == "https":
-        ssl_days, ssl_issuer, ssl_error = _check_ssl_cert(host, port or 443, min(clamped_timeout, 6.0))
 
-    home = fetch_url(base_origin + "/", host, timeout=clamped_timeout)
-    robots = fetch_url(base_origin + "/robots.txt", host, timeout=clamped_timeout)
-    sitemap = fetch_url(base_origin + "/sitemap.xml", host, timeout=clamped_timeout)
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        ssl_future = (
+            pool.submit(_check_ssl_cert, host, port or 443, min(clamped_timeout, 6.0))
+            if scheme == "https"
+            else None
+        )
+        home_future = pool.submit(fetch_url, page_url, host, timeout=clamped_timeout)
+        robots_future = pool.submit(fetch_url, base_origin + "/robots.txt", host, timeout=clamped_timeout)
+        sitemap_future = pool.submit(fetch_url, base_origin + "/sitemap.xml", host, timeout=clamped_timeout)
+        llms_future = pool.submit(fetch_url, base_origin + "/llms.txt", host, timeout=clamped_timeout)
+        llms_full_future = pool.submit(fetch_url, base_origin + "/llms-full.txt", host, timeout=clamped_timeout)
+        md_future = pool.submit(
+            fetch_url,
+            page_url,
+            host,
+            timeout=clamped_timeout,
+            extra_headers={"Accept": "text/markdown, text/plain;q=0.8"},
+        )
+
+        if ssl_future is not None:
+            ssl_days, ssl_issuer, ssl_error = ssl_future.result()
+        home = home_future.result()
+        robots = robots_future.result()
+        sitemap = sitemap_future.result()
+        llms = llms_future.result()
+        llms_full = llms_full_future.result()
+        md = md_future.result()
+
     sitemap_alt_used = False
     if sitemap.get("status") != 200:
         alt = fetch_url(base_origin + "/sitemap-index.xml", host, timeout=clamped_timeout)
@@ -1059,18 +1182,9 @@ def audit_url(raw_url: str, timeout: float = DEFAULT_TIMEOUT, region_focus: str 
             sitemap = alt
             sitemap_alt_used = True
 
-    llms = fetch_url(base_origin + "/llms.txt", host, timeout=clamped_timeout)
-    llms_full = fetch_url(base_origin + "/llms-full.txt", host, timeout=clamped_timeout)
-    md = fetch_url(
-        base_origin + "/",
-        host,
-        timeout=clamped_timeout,
-        extra_headers={"Accept": "text/markdown, text/plain;q=0.8"},
-    )
-
     return score_audit_payload(
         domain=host,
-        url=raw_url,
+        url=page_url,
         home=home,
         robots=robots,
         sitemap=sitemap,
