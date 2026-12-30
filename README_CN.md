@@ -109,6 +109,23 @@ python scripts/sync_gsc_local.py \
 
 ---
 
+## AI Agent Skill（`SKILL.md`）
+
+不想先部署服务端、希望直接在 **Claude Code / Cursor / Codex / Antigravity** 中复用 IndexRadar 的 14 项 SEO & GEO 体检口径（`50 + 50 = 100`）？仓库内置了零第三方依赖、纯只读的配套 Skill：[`skills/indexradar-seo-geo-audit/`](./skills/indexradar-seo-geo-audit/)。
+
+```bash
+# 复制到 Agent 技能目录（以 Claude Code 为例）
+cp -r skills/indexradar-seo-geo-audit ~/.claude/skills/
+
+# 也可以直接运行零依赖的 Python 3.10+ 审计脚本
+python skills/indexradar-seo-geo-audit/scripts/audit_site.py https://example.com
+python skills/indexradar-seo-geo-audit/scripts/audit_site.py https://example.com --json
+```
+
+内含完整 14 项评分细则、AI 爬虫名单，以及 `robots.txt` / `llms.txt` / `llms-full.txt` / JSON-LD / IndexNow / `indexradar_tsv` Nginx 日志即用模板，无需任何 API Key。
+
+---
+
 ## 开源协议
 
 基于 [MIT License](./LICENSE) 开源 © 2026 [nghqqa](https://github.com/nghqqa)

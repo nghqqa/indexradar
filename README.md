@@ -139,6 +139,23 @@ python scripts/sync_gsc_local.py \
 
 ---
 
+## AI Agent Skill (`SKILL.md`)
+
+Want to run IndexRadar's exact 14-point SEO & GEO audit (`50 + 50 = 100`) directly inside **Claude Code, Cursor, Codex, or Antigravity** without deploying a server first? Use the bundled, zero-dependency, read-only skill at [`skills/indexradar-seo-geo-audit/`](./skills/indexradar-seo-geo-audit/):
+
+```bash
+# Copy the skill into your agent's skills directory (example: Claude Code / Codex)
+cp -r skills/indexradar-seo-geo-audit ~/.claude/skills/
+
+# Or run the standalone Python 3.10+ stdlib audit CLI directly
+python skills/indexradar-seo-geo-audit/scripts/audit_site.py https://example.com
+python skills/indexradar-seo-geo-audit/scripts/audit_site.py https://example.com --json
+```
+
+Includes the full 14-point scoring rubric, `robots.txt` / `llms.txt` / `llms-full.txt` / JSON-LD / IndexNow / `indexradar_tsv` Nginx templates, and requires zero API keys or third-party packages.
+
+---
+
 ## Environment Variables
 
 See [`.env.example`](./.env.example) for the complete list of supported configuration options (`APP_NAME`, `APP_SUBTITLE`, `NODE_LABEL`, `SEED_SITES`, `UMAMI_DB_URL`, `UMAMI_PUBLIC_URL`, `INTERNAL_ROOT_DOMAIN`, `NGINX_BOT_LOG_FILE`, `AUDIT_INTERVAL_MINUTES`, etc.).
