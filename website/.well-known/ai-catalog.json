@@ -1,0 +1,44 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "IndexRadar",
+    "identifier": "did:web:radar.nghqqa.cn",
+    "documentationUrl": "https://github.com/nghqqa/indexradar/blob/main/docs/mcp.md"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:radar.nghqqa.cn:indexradar:mcp",
+      "displayName": "IndexRadar MCP Server",
+      "description": "Zero-dependency read-only MCP server for 14-point SEO & GEO (AI Search) audits, llms.txt & robots.txt inspection, competitive benchmarking, and Nginx AI-bot log analysis.",
+      "tags": [
+        "seo",
+        "geo",
+        "ai-search",
+        "llms-txt",
+        "nginx",
+        "crawler",
+        "monitoring",
+        "developer-tools"
+      ],
+      "type": "application/mcp-server+json",
+      "version": "1.0.0",
+      "updatedAt": "2026-12-31T00:00:00Z",
+      "publisher": {
+        "identifier": "did:web:radar.nghqqa.cn",
+        "displayName": "IndexRadar"
+      },
+      "data": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "cn.nghqqa.radar/indexradar",
+        "title": "IndexRadar",
+        "description": "Zero-dependency 14-point SEO & GEO (AI Search) audit and Nginx AI-bot log analysis MCP server.",
+        "version": "1.0.0",
+        "websiteUrl": "https://radar.nghqqa.cn/",
+        "repository": {
+          "source": "github",
+          "url": "https://github.com/nghqqa/indexradar"
+        }
+      }
+    }
+  ]
+}
