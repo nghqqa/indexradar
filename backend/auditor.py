@@ -191,9 +191,11 @@ async def _fetch(client: httpx.AsyncClient, url: str, extra_headers: dict | None
         headers.update(extra_headers)
     t0 = time.perf_counter()
     try:
-        resp = await client.get(url, headers=headers, follow_redirects=True)
-        ms = int((time.perf_counter() - t0) * 1000)
-        return resp, ms, None
+        async with client.stream("GET", url, headers=headers, follow_redirects=True) as resp:
+            # 收到响应头即记为真实 TTFB，不把整页大体积 Body 下载算作 TTFB
+            ttfb_ms = int((time.perf_counter() - t0) * 1000)
+            await resp.aread()
+        return resp, ttfb_ms, None
     except Exception as exc:
         ms = int((time.perf_counter() - t0) * 1000)
         return None, ms, str(exc)
@@ -226,6 +228,12 @@ async def audit_single_site(site: dict[str, Any]) -> dict[str, Any]:
         ) = await asyncio.gather(
             home_task, robots_task, sitemap_task, llms_task, llms_full_task, md_task
         )
+
+        # 若首屏 TTFB 偏慢（>1200ms），在并发风暴结束后静默复测一次以排除同机并发/网络偶发毛刺
+        if home_resp is not None and home_resp.status_code == 200 and home_ms > 1200:
+            retry_resp, retry_ms, _ = await _fetch(client, base_url + "/")
+            if retry_resp is not None and retry_resp.status_code == 200:
+                home_ms = min(home_ms, retry_ms)
 
         # 若 /sitemap.xml 404，尝试 Astro/WordPress 常见的 /sitemap-index.xml
         sitemap_alt_used = False

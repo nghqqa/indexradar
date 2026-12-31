@@ -132,6 +132,38 @@ class TestCoreLogic(unittest.TestCase):
         self.assertEqual(keys, ["down.example.com:http", "expiring.example.com:ssl"])
         auditor._trim_memory()
 
+    def test_fetch_measures_header_ttfb_not_body_download(self):
+        import asyncio
+
+        class _SlowBodyResp:
+            status_code = 200
+            url = "https://example.com/"
+            headers = {"content-type": "text/html"}
+            text = "<html>ok</html>"
+
+            async def aread(self):
+                await asyncio.sleep(0.08)
+                return b"<html>ok</html>"
+
+        class _FakeStreamCtx:
+            async def __aenter__(self):
+                await asyncio.sleep(0.01)
+                return _SlowBodyResp()
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+        class _FakeClient:
+            def stream(self, method, url, headers=None, follow_redirects=True):
+                self.last = (method, url)
+                return _FakeStreamCtx()
+
+        resp, ttfb_ms, err = asyncio.run(auditor._fetch(_FakeClient(), "https://example.com/"))
+        self.assertIsNone(err)
+        self.assertEqual(resp.status_code, 200)
+        # TTFB should capture header wait (~10ms), not the 80ms body download
+        self.assertLess(ttfb_ms, 70)
+
 
 if __name__ == "__main__":
     unittest.main()
