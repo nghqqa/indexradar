@@ -8,6 +8,7 @@
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2563eb.svg)](https://www.python.org/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Compose-0ea5e9.svg)](./docker-compose.yml)
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-nghqqa-indexradar-a6a2173f/badge.svg)](https://www.tensorblock.co/mcp/servers/github-nghqqa-indexradar-a6a2173f)
+[![Glama MCP Score](https://glama.ai/mcp/servers/nghqqa/indexradar/badges/score.svg)](https://glama.ai/mcp/servers/nghqqa/indexradar)
 
 
 ![IndexRadar 站群总览控制台](./docs/screenshots/zh/overview.png)
@@ -137,6 +138,15 @@ claude mcp add indexradar -s user -- python E:/indexradar/mcp_server.py         
 ```
 
 Docker / Glama 容器化部署请使用独立的非 root **`Dockerfile.mcp`**（根目录 `Dockerfile` 仍用于 Web Dashboard）。内置 5 个纯只读工具：`seo_geo_audit`（14 项 SEO+GEO 实时体检）、`seo_geo_compare`（2–5 站并发横向对比）、`seo_inspect_asset`（透视 `robots.txt`/`sitemap.xml`/`llms.txt`/Markdown 协商）、`seo_audit_local_repo`（本地项目离线体检）与 `seo_bot_log_summary`（Nginx AI 爬虫日志统计）。
+
+### Glama MCP 目录页与在线试用
+
+IndexRadar 已正式通过官方认证并上线 [Glama MCP 目录](https://glama.ai/mcp/servers/nghqqa/indexradar)。在本地安装前，你可以直接：
+
+- 浏览全部 5 个纯只读 SEO/GEO 工具定义与质量评分
+- 通过 [MCP Inspector](https://glama.ai/mcp/inspector) 在线测试服务端响应
+
+<a href="https://glama.ai/mcp/servers/nghqqa/indexradar"><img width="380" height="200" src="https://glama.ai/mcp/servers/nghqqa/indexradar/badges/card.svg" alt="IndexRadar MCP server" /></a>
 
 ---
 
