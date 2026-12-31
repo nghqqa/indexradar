@@ -1,0 +1,103 @@
+name: Publish MCP Package (PyPI + Official MCP Registry)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "mcp-v*"
+
+jobs:
+  publish-pypi:
+    name: Build & Publish to PyPI
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Verify server.json & pyproject.toml version sync
+        run: |
+          python3 - <<'PY'
+          import json, tomllib
+          from pathlib import Path
+          py = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+          srv = json.loads(Path("server.json").read_text(encoding="utf-8"))
+          py_ver = py["project"]["version"]
+          assert srv["version"] == py_ver, f"server.json version {srv['version']} != pyproject.toml {py_ver}"
+          assert srv["packages"][0]["version"] == py_ver, "packages[0].version mismatch"
+          assert srv["packages"][0]["identifier"] == py["project"]["name"], "package identifier mismatch"
+          readme = Path(py["project"]["readme"]).read_text(encoding="utf-8")
+          token = f"mcp-name: {srv['name']}"
+          assert token in readme, f"Missing '{token}' in {py['project']['readme']}"
+          print(f"Verified version={py_ver}, package={py['project']['name']}, token='{token}'")
+          PY
+
+      - name: Build sdist and wheel
+        run: uv build
+
+      - name: Smoke-test built wheel
+        run: |
+          uvx --from dist/indexradar_mcp-*.whl indexradar-mcp --version
+
+      - name: Publish to PyPI (OIDC Trusted Publishing)
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-mcp-registry:
+    name: Publish to Official MCP Registry
+    needs: publish-pypi
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.63
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Wait for PyPI package propagation
+        run: |
+          python3 - <<'PY'
+          import json, time, urllib.error, urllib.request
+          from pathlib import Path
+          srv = json.loads(Path("server.json").read_text(encoding="utf-8"))
+          pkg = srv["packages"][0]["identifier"]
+          ver = srv["packages"][0]["version"]
+          url = f"https://pypi.org/pypi/{pkg}/{ver}/json"
+          for attempt in range(1, 31):
+              try:
+                  with urllib.request.urlopen(url, timeout=15) as r:
+                      if r.status == 200:
+                          body = json.loads(r.read().decode("utf-8"))
+                          desc = body.get("info", {}).get("description", "")
+                          if f"mcp-name: {srv['name']}" in desc:
+                              print(f"PyPI propagated {pkg}=={ver} with mcp-name token (attempt {attempt})")
+                              raise SystemExit(0)
+              except urllib.error.URLError as e:
+                  print(f"Attempt {attempt}: {e}")
+              time.sleep(5)
+          raise SystemExit(f"Timed out waiting for {url}")
+          PY
+
+      - name: Download mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          curl --fail --location --silent --show-error --output "${archive}" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/${archive}"
+          tar -xzf "${archive}"
+          chmod +x mcp-publisher
+
+      - name: Validate server.json
+        run: ./mcp-publisher validate
+
+      - name: Login to MCP Registry (GitHub OIDC)
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish to MCP Registry
+        run: ./mcp-publisher publish

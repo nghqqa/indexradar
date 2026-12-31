@@ -1,3 +1,5 @@
+<!-- mcp-name: io.github.nghqqa/indexradar -->
+
 # IndexRadar MCP Server Guide / 使用指南
 
 [English](#english) · [简体中文](#简体中文)
