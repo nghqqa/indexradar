@@ -134,8 +134,35 @@ async def _bing_get(client: httpx.AsyncClient, endpoint: str, site_url: str, api
     return items if isinstance(items, list) else []
 
 
+async def _bing_get_optional(
+    client: httpx.AsyncClient, endpoint: str, site_url: str, api_key: str
+) -> list[dict[str, Any]]:
+    try:
+        return await _bing_get(client, endpoint, site_url, api_key)
+    except Exception:
+        return []
+
+
+def _normalize_bing_feeds(feed_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    feeds_out: list[dict[str, Any]] = []
+    for f in feed_rows:
+        f_url = str(f.get("Url") or "").strip()
+        if not f_url:
+            continue
+        dt = _parse_bing_date(f.get("LastCrawled"))
+        feeds_out.append(
+            {
+                "path": f_url,
+                "status": str(f.get("Status") or ""),
+                "submitted": int(f.get("UrlCount") or 0),
+                "last_crawled": dt.isoformat() if dt else "",
+            }
+        )
+    return feeds_out
+
+
 async def sync_bing_all() -> dict[str, Any]:
-    """调用 Bing Webmaster 官方 REST API，拉取全部自有站点的日趋势、关键词、页面和索引健康度。"""
+    """调用 Bing Webmaster 官方 REST API，拉取全部自有站点的日趋势、关键词、页面、Sitemap 与索引健康度。"""
     cfg = get_sc_settings()
     api_key = cfg["bing_api_key"]
     if not api_key:
@@ -154,26 +181,31 @@ async def sync_bing_all() -> dict[str, Any]:
     total_daily = 0
     total_queries = 0
     total_pages = 0
+    cutoff = datetime.date.today() - datetime.timedelta(days=30)
+    # 跨站点汇总页面明细，避免 Bing 将子域名流量归并到主站 GetPageStats 时在子域同步阶段被清空
+    global_pages_by_domain: dict[str, dict[str, dict[str, float]]] = {}
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(18.0, connect=8.0)) as client:
         for domain in domains:
             site_url = f"https://{domain}/"
             try:
-                traffic_rows, query_rows, page_rows, crawl_rows = await asyncio.gather(
+                traffic_rows, query_rows, page_rows, crawl_rows, feed_rows = await asyncio.gather(
                     _bing_get(client, "GetRankAndTrafficStats", site_url, api_key),
                     _bing_get(client, "GetQueryStats", site_url, api_key),
                     _bing_get(client, "GetPageStats", site_url, api_key),
                     _bing_get(client, "GetCrawlStats", site_url, api_key),
+                    _bing_get_optional(client, "GetFeeds", site_url, api_key),
                 )
-            except Exception as exc:
+            except Exception:
                 # 尝试不带末尾斜杠的 siteUrl 兼容格式
                 try:
                     alt_url = f"https://{domain}"
-                    traffic_rows, query_rows, page_rows, crawl_rows = await asyncio.gather(
+                    traffic_rows, query_rows, page_rows, crawl_rows, feed_rows = await asyncio.gather(
                         _bing_get(client, "GetRankAndTrafficStats", alt_url, api_key),
                         _bing_get(client, "GetQueryStats", alt_url, api_key),
                         _bing_get(client, "GetPageStats", alt_url, api_key),
                         _bing_get(client, "GetCrawlStats", alt_url, api_key),
+                        _bing_get_optional(client, "GetFeeds", alt_url, api_key),
                     )
                 except Exception as exc2:
                     errors.append(f"{domain}: {str(exc2)[:120]}")
@@ -191,7 +223,6 @@ async def sync_bing_all() -> dict[str, Any]:
                 daily_records.append(("bing", domain, dt, clicks, imps, ctr, 0.0))
 
             # 2. 关键词聚合（Bing GetQueryStats 返回多天明细，按 query 汇总近 28 天）
-            cutoff = datetime.date.today() - datetime.timedelta(days=30)
             q_agg: dict[str, dict[str, float]] = {}
             for row in query_rows:
                 q_text = str(row.get("Query") or "").strip()
@@ -211,8 +242,8 @@ async def sync_bing_all() -> dict[str, Any]:
                     bucket["pos_w"] += pos * weight
                     bucket["w"] += weight
 
-            # 3. 页面聚合
-            p_agg: dict[str, dict[str, float]] = {}
+            # 3. 页面聚合（按实际 URL 所属子域归属，支持去重保留最大值避免主站/子站重复计次）
+            per_site_pages: dict[tuple[str, str], dict[str, float]] = {}
             for row in page_rows:
                 p_url = str(row.get("Query") or row.get("Url") or "").strip()
                 if not p_url:
@@ -220,10 +251,11 @@ async def sync_bing_all() -> dict[str, Any]:
                 dt = _parse_bing_date(row.get("Date"))
                 if dt and dt < cutoff:
                     continue
+                p_dom = _extract_domain_from_url(p_url, fallback=domain)
                 clicks = int(row.get("Clicks") or 0)
                 imps = int(row.get("Impressions") or 0)
                 pos = float(row.get("AvgImpressionPosition") or row.get("AvgClickPosition") or 0.0)
-                bucket = p_agg.setdefault(p_url, {"clicks": 0, "imps": 0, "pos_w": 0.0, "w": 0.0})
+                bucket = per_site_pages.setdefault((p_dom, p_url), {"clicks": 0, "imps": 0, "pos_w": 0.0, "w": 0.0})
                 bucket["clicks"] += clicks
                 bucket["imps"] += imps
                 if pos > 0:
@@ -231,7 +263,13 @@ async def sync_bing_all() -> dict[str, Any]:
                     bucket["pos_w"] += pos * weight
                     bucket["w"] += weight
 
-            # 4. 最新索引与抓取统计
+            for (p_dom, p_url), b in per_site_pages.items():
+                dom_map = global_pages_by_domain.setdefault(p_dom, {})
+                prev = dom_map.get(p_url)
+                if prev is None or (b["clicks"], b["imps"]) > (prev["clicks"], prev["imps"]):
+                    dom_map[p_url] = b
+
+            # 4. 最新索引与抓取统计（即使新验证子站尚无 CrawlStats，也写入 Sitemap 与 0 索引快照）
             latest_crawl = None
             latest_dt = None
             for row in crawl_rows:
@@ -239,6 +277,8 @@ async def sync_bing_all() -> dict[str, Any]:
                 if dt and (latest_dt is None or dt >= latest_dt):
                     latest_dt = dt
                     latest_crawl = row
+
+            feeds_norm = _normalize_bing_feeds(feed_rows)
 
             with get_seo_conn() as conn:
                 for rec in daily_records:
@@ -268,8 +308,35 @@ async def sync_bing_all() -> dict[str, Any]:
                         """,
                         (domain, q_text[:240], clicks, imps, ctr, avg_pos),
                     )
-                conn.execute("DELETE FROM sc_page_stats WHERE provider = 'bing' AND domain = %s AND window_days = 28", (domain,))
-                top_p = sorted(p_agg.items(), key=lambda kv: (kv[1]["clicks"], kv[1]["imps"]), reverse=True)[:100]
+                conn.execute(
+                    """
+                    INSERT INTO sc_index_snapshots (provider, domain, synced_at, in_index, crawled_pages, crawl_errors, sitemaps)
+                    VALUES ('bing', %s, NOW(), %s, %s, %s, %s::jsonb)
+                    ON CONFLICT (provider, domain) DO UPDATE SET
+                        synced_at = NOW(),
+                        in_index = EXCLUDED.in_index,
+                        crawled_pages = EXCLUDED.crawled_pages,
+                        crawl_errors = EXCLUDED.crawl_errors,
+                        sitemaps = EXCLUDED.sitemaps
+                    """,
+                    (
+                        domain,
+                        int(latest_crawl.get("InIndex") or 0) if latest_crawl else 0,
+                        int(latest_crawl.get("CrawledPages") or 0) if latest_crawl else 0,
+                        int(latest_crawl.get("CrawlErrors") or 0) if latest_crawl else 0,
+                        to_json(feeds_norm),
+                    ),
+                )
+            synced_sites += 1
+            total_daily += len(daily_records)
+            total_queries += len(top_q)
+
+    # 统一写入全站汇总后的 Bing 页面表，确保单子域筛选能精准看到自身页面
+    if synced_sites > 0:
+        with get_seo_conn() as conn:
+            conn.execute("DELETE FROM sc_page_stats WHERE provider = 'bing' AND window_days = 28")
+            for p_dom, url_map in global_pages_by_domain.items():
+                top_p = sorted(url_map.items(), key=lambda kv: (kv[1]["clicks"], kv[1]["imps"]), reverse=True)[:100]
                 for p_url, b in top_p:
                     clicks = int(b["clicks"])
                     imps = int(b["imps"])
@@ -279,31 +346,13 @@ async def sync_bing_all() -> dict[str, Any]:
                         """
                         INSERT INTO sc_page_stats (provider, domain, window_days, page_url, clicks, impressions, ctr, avg_position, synced_at)
                         VALUES ('bing', %s, 28, %s, %s, %s, %s, %s, NOW())
+                        ON CONFLICT (provider, domain, window_days, page_url) DO UPDATE SET
+                            clicks = EXCLUDED.clicks, impressions = EXCLUDED.impressions,
+                            ctr = EXCLUDED.ctr, avg_position = EXCLUDED.avg_position, synced_at = NOW()
                         """,
-                        (domain, p_url[:500], clicks, imps, ctr, avg_pos),
+                        (p_dom, p_url[:500], clicks, imps, ctr, avg_pos),
                     )
-                if latest_crawl:
-                    conn.execute(
-                        """
-                        INSERT INTO sc_index_snapshots (provider, domain, synced_at, in_index, crawled_pages, crawl_errors, sitemaps)
-                        VALUES ('bing', %s, NOW(), %s, %s, %s, '[]'::jsonb)
-                        ON CONFLICT (provider, domain) DO UPDATE SET
-                            synced_at = NOW(),
-                            in_index = EXCLUDED.in_index,
-                            crawled_pages = EXCLUDED.crawled_pages,
-                            crawl_errors = EXCLUDED.crawl_errors
-                        """,
-                        (
-                            domain,
-                            int(latest_crawl.get("InIndex") or 0),
-                            int(latest_crawl.get("CrawledPages") or 0),
-                            int(latest_crawl.get("CrawlErrors") or 0),
-                        ),
-                    )
-            synced_sites += 1
-            total_daily += len(daily_records)
-            total_queries += len(top_q)
-            total_pages += len(top_p)
+                    total_pages += 1
 
     now_iso = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).isoformat(timespec="seconds")
     if synced_sites > 0:

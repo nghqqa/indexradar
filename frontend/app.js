@@ -1003,9 +1003,14 @@ function renderSearchConsole(data) {
   const idxRows = [];
   (data.index_snapshots || []).forEach((sn) => {
     if (sn.provider === "bing") {
+      const smList = Array.isArray(sn.sitemaps) ? sn.sitemaps : [];
+      const smTotal = smList.reduce((acc, f) => acc + Number(f.submitted || 0), 0);
+      const smBadge = smList.length
+        ? ` <span class="pill pill-info" title="${esc(smList.map((f) => `${f.path} (${f.status})`).join("\n"))}">Sitemap ${smTotal || smList.length}</span>`
+        : "";
       idxRows.push(`<tr>
         <td>${provPill("bing")}</td>
-        <td class="mono">${esc(sn.domain)}</td>
+        <td class="mono">${esc(sn.domain)}${smBadge}</td>
         <td class="num mono">${fmtNum(sn.in_index)}</td>
         <td class="num mono">${fmtNum(sn.crawled_pages)}</td>
         <td class="num mono">${sn.crawl_errors > 0 ? `<span class="pill pill-err">${sn.crawl_errors}</span>` : "0"}</td>

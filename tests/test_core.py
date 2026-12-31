@@ -165,5 +165,30 @@ class TestCoreLogic(unittest.TestCase):
         self.assertLess(ttfb_ms, 70)
 
 
+    def test_bing_feed_normalization_and_domain_extraction(self):
+        import search_console_service as sc
+
+        feeds = sc._normalize_bing_feeds(
+            [
+                {
+                    "Url": "https://tools.nghqqa.cn/sitemap.xml",
+                    "Status": "Success",
+                    "UrlCount": 41,
+                    "LastCrawled": "/Date(1798526839000)/",
+                },
+                {"Url": ""},
+            ]
+        )
+        self.assertEqual(len(feeds), 1)
+        self.assertEqual(feeds[0]["path"], "https://tools.nghqqa.cn/sitemap.xml")
+        self.assertEqual(feeds[0]["status"], "Success")
+        self.assertEqual(feeds[0]["submitted"], 41)
+        self.assertTrue(feeds[0]["last_crawled"].startswith("2026-"))
+        self.assertEqual(
+            sc._extract_domain_from_url("https://zpocket.nghqqa.cn/guide.html", fallback="www.nghqqa.cn"),
+            "zpocket.nghqqa.cn",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
