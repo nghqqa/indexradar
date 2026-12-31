@@ -7,6 +7,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f172a.svg)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2563eb.svg)](https://www.python.org/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Compose-0ea5e9.svg)](./docker-compose.yml)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-nghqqa-indexradar-a6a2173f/badge.svg)](https://www.tensorblock.co/mcp/servers/github-nghqqa-indexradar-a6a2173f)
+
 
 ![IndexRadar 站群总览控制台](./docs/screenshots/zh/overview.png)
 
