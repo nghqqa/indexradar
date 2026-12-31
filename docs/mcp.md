@@ -25,7 +25,7 @@ No `git clone`, no manual file paths, and `uvx` automatically handles Python 3.1
 **Claude Code (CLI):**
 
 ```bash
-claude mcp add indexradar -s user -- uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp
+claude mcp add indexradar -s user -- uvx indexradar-mcp
 ```
 
 **Cursor / Windsurf / Claude Desktop / Antigravity (`mcpServers` JSON):**
@@ -35,7 +35,7 @@ claude mcp add indexradar -s user -- uvx --from git+https://github.com/nghqqa/in
   "mcpServers": {
     "indexradar": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/nghqqa/indexradar.git", "indexradar-mcp"]
+      "args": ["indexradar-mcp"]
     }
   }
 }
@@ -131,7 +131,7 @@ In `mcpServers` JSON (3 live web tools work out of the box):
 
 Paste this directly into Claude Code, Cursor, Codex, or Antigravity:
 
-> *"Install the IndexRadar MCP server (`https://github.com/nghqqa/indexradar`) for my MCP client. Prefer `uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp` if `uvx` is available, otherwise clone the repo and wire `mcp_server.py` with Python 3.10+. Verify with `--version` and run a quick `seo_geo_audit` on `https://example.com`."*
+> *"Install the IndexRadar MCP server (`https://github.com/nghqqa/indexradar`) for my MCP client. Prefer `uvx indexradar-mcp` if `uvx` is available, otherwise clone the repo and wire `mcp_server.py` with Python 3.10+. Verify with `--version` and run a quick `seo_geo_audit` on `https://example.com`."*
 
 ### Available Tools (5 Read-Only Tools)
 
@@ -181,7 +181,7 @@ Paste this directly into Claude Code, Cursor, Codex, or Antigravity:
 **Claude Code（命令行）：**
 
 ```bash
-claude mcp add indexradar -s user -- uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp
+claude mcp add indexradar -s user -- uvx indexradar-mcp
 ```
 
 **Cursor / Windsurf / Claude Desktop / Antigravity（`mcpServers` JSON 配置）：**
@@ -191,7 +191,7 @@ claude mcp add indexradar -s user -- uvx --from git+https://github.com/nghqqa/in
   "mcpServers": {
     "indexradar": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/nghqqa/indexradar.git", "indexradar-mcp"]
+      "args": ["indexradar-mcp"]
     }
   }
 }
@@ -287,7 +287,7 @@ docker run --rm -i indexradar-mcp
 
 直接把下面这句话发给 Claude Code、Cursor、Codex 或 Antigravity：
 
-> 「帮我把 IndexRadar MCP Server（`https://github.com/nghqqa/indexradar`）接入当前客户端：如果本机有 `uvx`，直接配置 `uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp`；否则克隆仓库并用 Python 3.10+ 接入 `mcp_server.py`。配置完成后验证 `--version`，并对 `https://example.com` 跑一次 `seo_geo_audit` 确认可用。」
+> 「帮我把 IndexRadar MCP Server（`https://github.com/nghqqa/indexradar`）接入当前客户端：如果本机有 `uvx`，直接配置 `uvx indexradar-mcp`；否则克隆仓库并用 Python 3.10+ 接入 `mcp_server.py`。配置完成后验证 `--version`，并对 `https://example.com` 跑一次 `seo_geo_audit` 确认可用。」
 
 ### 工具清单（5 个只读工具）
 

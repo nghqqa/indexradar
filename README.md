@@ -156,8 +156,8 @@ python scripts/sync_gsc_local.py \
 Connect IndexRadar directly to **Claude Code, Cursor, Codex, Antigravity, Windsurf, or Claude Desktop** via the bundled, zero-dependency **Model Context Protocol (MCP)** server — no Docker, PostgreSQL, or `pip install` required ([full guide & troubleshooting](./docs/mcp.md)):
 
 ```bash
-# Option 1 (Recommended): Zero-clone one-liner via uvx (auto-manages Python 3.10+)
-claude mcp add indexradar -s user -- uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp
+# Option 1 (Recommended): One-liner via uvx from PyPI (auto-manages Python 3.10+)
+claude mcp add indexradar -s user -- uvx indexradar-mcp
 
 # Option 2: Run directly from a local git clone (Python 3.10+ stdlib only)
 claude mcp add indexradar -s user -- python3 /absolute/path/to/indexradar/mcp_server.py  # macOS / Linux

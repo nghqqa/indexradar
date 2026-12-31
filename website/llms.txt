@@ -8,7 +8,7 @@
 - [Live Read-Only Demo](https://radar.nghqqa.cn/demo/): Interactive static console demo (EN / 中文) with zero login required.
 - [IndexRadar vs Ahrefs & Semrush](https://radar.nghqqa.cn/alternatives/indexradar-vs-ahrefs-semrush/): Honest comparison of self-hosted SEO/GEO observability vs commercial SaaS suites.
 - [GitHub Repository](https://github.com/nghqqa/indexradar): MIT-licensed source code (FastAPI + PostgreSQL 16 + ECharts).
-- [Zero-Dependency MCP Server Guide](https://github.com/nghqqa/indexradar/blob/main/docs/mcp.md): Connect 5 read-only SEO/GEO & Nginx crawler tools (`seo_geo_audit`, `seo_geo_compare`, `seo_inspect_asset`, `seo_audit_local_repo`, `seo_bot_log_summary`) to Claude Code, Cursor, Codex, Antigravity, Windsurf, or Claude Desktop via `uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp`.
+- [Zero-Dependency MCP Server Guide](https://github.com/nghqqa/indexradar/blob/main/docs/mcp.md): Connect 5 read-only SEO/GEO & Nginx crawler tools (`seo_geo_audit`, `seo_geo_compare`, `seo_inspect_asset`, `seo_audit_local_repo`, `seo_bot_log_summary`) to Claude Code, Cursor, Codex, Antigravity, Windsurf, or Claude Desktop via `uvx indexradar-mcp`.
 
 ## Technical Guides (English & 中文)
 - [14-Point SEO & GEO Audit Checklist](https://radar.nghqqa.cn/guides/geo-audit-checklist/) ([中文版](https://radar.nghqqa.cn/zh/guides/geo-audit-checklist/)): Scoring rubric covering SSR text thickness, canonical, OG, JSON-LD, hreflang, robots.txt AI crawler rules, sitemap.xml, llms.txt, and llms-full.txt.

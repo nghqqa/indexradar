@@ -126,8 +126,8 @@ python scripts/sync_gsc_local.py \
 仓库内置零第三方依赖的 **Model Context Protocol（MCP）服务端**（无需 Docker、PostgreSQL 或 `pip install`），可直接接入 **Claude Code / Cursor / Codex / Antigravity / Windsurf / Claude Desktop**（完整配置、Docker 挂载与常见报错排查见 [`docs/mcp.md`](./docs/mcp.md#简体中文)）：
 
 ```bash
-# 方式 1（推荐）：uvx 免克隆一行接入（自动管理 Python 3.10+ 环境）
-claude mcp add indexradar -s user -- uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp
+# 方式 1（推荐）：通过 uvx 从 PyPI 免克隆一行接入（自动管理 Python 3.10+ 环境）
+claude mcp add indexradar -s user -- uvx indexradar-mcp
 
 # 方式 2：从本地克隆直接运行（仅需 Python 3.10+ 标准库）
 claude mcp add indexradar -s user -- python3 /你的路径/indexradar/mcp_server.py  # macOS / Linux

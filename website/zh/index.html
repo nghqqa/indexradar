@@ -86,7 +86,7 @@
             "name": "不想部署 Docker，能直接在 Claude Code / Cursor / Antigravity 里用吗？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "可以。IndexRadar 内置零依赖 MCP Server（5 个只读工具：seo_geo_audit、seo_geo_compare、seo_inspect_asset、seo_audit_local_repo、seo_bot_log_summary），支持通过 uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp 免克隆一行接入，同时提供配套 SKILL.md。"
+              "text": "可以。IndexRadar 内置零依赖 MCP Server（5 个只读工具：seo_geo_audit、seo_geo_compare、seo_inspect_asset、seo_audit_local_repo、seo_bot_log_summary），支持通过 uvx indexradar-mcp 免克隆一行接入，同时提供配套 SKILL.md。"
             }
           },
           {
@@ -384,9 +384,8 @@ docker compose up -d --build</code></pre>
               <span>免部署 MCP Server（Claude Code / Cursor / Antigravity）</span>
               <button class="copy-btn" data-copy-target="code-mcp-zh" data-copied-label="已复制">复制命令</button>
             </div>
-            <pre><code id="code-mcp-zh"># 通过 uvx 免克隆一行接入（自动管理 Python 3.10+，无需数据库）
-claude mcp add indexradar -s user -- \
-  uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp</code></pre>
+            <pre><code id="code-mcp-zh"># 通过 uvx 从 PyPI 一行接入（自动管理 Python 3.10+，无需数据库）
+claude mcp add indexradar -s user -- uvx indexradar-mcp</code></pre>
           </div>
 
           <div class="steps-list">
@@ -446,7 +445,7 @@ claude mcp add indexradar -s user -- \
           </details>
           <details class="faq-item">
             <summary>不想部署 Docker，能直接在 Claude Code / Cursor / Antigravity 里用吗？</summary>
-            <p>可以。IndexRadar 内置零第三方依赖的 MCP Server，支持通过 <code>uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp</code> 免克隆一行接入（也支持本地 <code>mcp_server.py</code> 与独立 <code>Dockerfile.mcp</code>），提供 5 个只读 SEO/GEO 与 Nginx 爬虫日志工具，并附带即用修复模板的 <code>SKILL.md</code>。</p>
+            <p>可以。IndexRadar 内置零第三方依赖的 MCP Server，支持通过 <code>uvx indexradar-mcp</code> 免克隆一行接入（也支持本地 <code>mcp_server.py</code> 与独立 <code>Dockerfile.mcp</code>），提供 5 个只读 SEO/GEO 与 Nginx 爬虫日志工具，并附带即用修复模板的 <code>SKILL.md</code>。</p>
           </details>
         </div>
       </div>

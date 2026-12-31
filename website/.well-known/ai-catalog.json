@@ -29,7 +29,7 @@
       },
       "data": {
         "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-        "name": "cn.nghqqa.radar/indexradar",
+        "name": "io.github.nghqqa/indexradar",
         "title": "IndexRadar",
         "description": "Zero-dependency 14-point SEO & GEO (AI Search) audit and Nginx AI-bot log analysis MCP server.",
         "version": "1.0.0",
@@ -37,7 +37,33 @@
         "repository": {
           "source": "github",
           "url": "https://github.com/nghqqa/indexradar"
-        }
+        },
+        "packages": [
+          {
+            "registryType": "pypi",
+            "registryBaseUrl": "https://pypi.org",
+            "identifier": "indexradar-mcp",
+            "version": "1.0.0",
+            "runtimeHint": "uvx",
+            "transport": {
+              "type": "stdio"
+            },
+            "environmentVariables": [
+              {
+                "name": "INDEXRADAR_ALLOW_FAKE_IP",
+                "description": "Set to 1 to allow DNS answers in 198.18.0.0/15 (Clash/Mihomo/Surge TUN Fake-IP proxies).",
+                "isRequired": false,
+                "isSecret": false
+              },
+              {
+                "name": "INDEXRADAR_ALLOW_PRIVATE_NET",
+                "description": "Set to 1 to allow auditing localhost or RFC1918 private network URLs (disabled by default for SSRF protection).",
+                "isRequired": false,
+                "isSecret": false
+              }
+            ]
+          }
+        ]
       }
     }
   ]

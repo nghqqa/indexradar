@@ -107,7 +107,7 @@ IndexRadar also works **without Docker or PostgreSQL** directly inside MCP-compa
 
 - **Zero-clone one-liner (`uvx`)**:
   ```bash
-  claude mcp add indexradar -s user -- uvx --from git+https://github.com/nghqqa/indexradar.git indexradar-mcp
+  claude mcp add indexradar -s user -- uvx indexradar-mcp
   ```
 - **Local clone (Python 3.10+ stdlib only)**: `python3 /path/to/indexradar/mcp_server.py` (macOS/Linux) or `python C:/path/to/indexradar/mcp_server.py` (Windows).
 - **Containerized MCP / Glama**: dedicated non-root `Dockerfile.mcp` (`docker build -f Dockerfile.mcp -t indexradar-mcp .`).
