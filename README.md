@@ -9,6 +9,7 @@
 [![Docker Ready](https://img.shields.io/badge/Docker-Compose-0ea5e9.svg)](./docker-compose.yml)
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-nghqqa-indexradar-a6a2173f/badge.svg)](https://www.tensorblock.co/mcp/servers/github-nghqqa-indexradar-a6a2173f)
 [![Glama MCP Score](https://glama.ai/mcp/servers/nghqqa/indexradar/badges/score.svg)](https://glama.ai/mcp/servers/nghqqa/indexradar)
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/nghqqa/indexradar)
 
 
 ![IndexRadar Overview Dashboard](./docs/screenshots/overview.png)
