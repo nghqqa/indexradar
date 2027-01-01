@@ -166,9 +166,9 @@
         <h1 class="h-hero">看清搜索引擎与 AI 爬虫如何抓取你的站群。</h1>
         <p class="sub">开源自托管多站点 SEO &amp; GEO 观测控制台。自动完成 14 项收录与 AI 友好度体检，实时捕捉 30+ 搜索及大模型爬虫，统一汇总 Google Search Console、Bing、IndexNow 与百度推送。</p>
         <div class="hero-cta">
-          <a class="btn btn-lg btn-primary" href="../demo/?lang=zh">在线体验 Demo</a>
-          <a class="tlink" href="#quickstart">1 分钟 Docker 部署</a>
-          <a class="tlink" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">访问 GitHub 仓库</a>
+          <a class="btn btn-lg btn-primary" href="../demo/?lang=zh" data-umami-event="seo_cta_click" data-umami-event-cta="hero-demo-zh">在线体验 Demo</a>
+          <a class="tlink" href="#quickstart" data-umami-event="seo_cta_click" data-umami-event-cta="hero-quickstart-zh">1 分钟 Docker 部署</a>
+          <a class="tlink" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener" data-umami-event="seo_cta_click" data-umami-event-cta="hero-github-zh">访问 GitHub 仓库</a>
         </div>
         <div class="hero-facts num">
           <span><i></i>内置 EN / 中文双语 UI</span>
@@ -344,7 +344,7 @@
           <div class="code-card">
             <div class="code-head">
               <span>Docker Compose 快速启动</span>
-              <button class="copy-btn" data-copy-target="code-compose-zh" data-copied-label="已复制">复制命令</button>
+              <button class="copy-btn" data-copy-target="code-compose-zh" data-copied-label="已复制" data-umami-event="seo_cta_click" data-umami-event-cta="copy-docker-zh">复制命令</button>
             </div>
             <pre><code id="code-compose-zh">git clone https://github.com/nghqqa/indexradar.git
 cd indexradar
@@ -385,7 +385,7 @@ docker compose up -d --build</code></pre>
           <div class="code-card">
             <div class="code-head">
               <span>免部署 MCP Server（Claude Code / Cursor / Antigravity）</span>
-              <button class="copy-btn" data-copy-target="code-mcp-zh" data-copied-label="已复制">复制命令</button>
+              <button class="copy-btn" data-copy-target="code-mcp-zh" data-copied-label="已复制" data-umami-event="seo_cta_click" data-umami-event-cta="copy-mcp-zh">复制命令</button>
             </div>
             <pre><code id="code-mcp-zh"># 通过 uvx 从 PyPI 一行接入（自动管理 Python 3.10+，无需数据库）
 claude mcp add indexradar -s user -- uvx indexradar-mcp</code></pre>

@@ -181,9 +181,9 @@
         <h1 class="h-hero">See how search engines and AI crawl your sites.</h1>
         <p class="sub">An open-source, self-hosted SEO &amp; GEO observatory. Audit 14 ranking &amp; AI-readiness signals, watch 30+ search &amp; LLM crawlers in real time, and unify Google Search Console, Bing Webmaster, IndexNow, and Baidu Push.</p>
         <div class="hero-cta">
-          <a class="btn btn-lg btn-primary" href="./demo/">Try Live Demo</a>
-          <a class="tlink" href="#quickstart">Deploy in 1 Minute</a>
-          <a class="tlink" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener">View on GitHub</a>
+          <a class="btn btn-lg btn-primary" href="./demo/" data-umami-event="seo_cta_click" data-umami-event-cta="hero-demo">Try Live Demo</a>
+          <a class="tlink" href="#quickstart" data-umami-event="seo_cta_click" data-umami-event-cta="hero-quickstart">Deploy in 1 Minute</a>
+          <a class="tlink" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener" data-umami-event="seo_cta_click" data-umami-event-cta="hero-github">View on GitHub</a>
         </div>
         <div class="hero-facts num">
           <span><i></i>Built-in EN / 中文 UI</span>
@@ -364,7 +364,7 @@
           <div class="code-card">
             <div class="code-head">
               <span>Docker Compose Quick Start</span>
-              <button class="copy-btn" data-copy-target="code-compose" data-copied-label="Copied">Copy</button>
+              <button class="copy-btn" data-copy-target="code-compose" data-copied-label="Copied" data-umami-event="seo_cta_click" data-umami-event-cta="copy-docker">Copy</button>
             </div>
             <pre><code id="code-compose">git clone https://github.com/nghqqa/indexradar.git
 cd indexradar
@@ -405,7 +405,7 @@ docker compose up -d --build</code></pre>
           <div class="code-card">
             <div class="code-head">
               <span>Zero-Deploy MCP Server (Claude Code / Cursor / Antigravity)</span>
-              <button class="copy-btn" data-copy-target="code-mcp" data-copied-label="Copied">Copy</button>
+              <button class="copy-btn" data-copy-target="code-mcp" data-copied-label="Copied" data-umami-event="seo_cta_click" data-umami-event-cta="copy-mcp">Copy</button>
             </div>
             <pre><code id="code-mcp"># One-liner via uvx from PyPI (auto-manages Python 3.10+, no DB needed)
 claude mcp add indexradar -s user -- uvx indexradar-mcp</code></pre>

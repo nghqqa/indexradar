@@ -178,31 +178,43 @@ def _query_umami_overview(days: int, domain_clause: str, params: list[Any]) -> d
             params,
         ).fetchall()
 
-        # 6. SEO/GEO 专题页（/en/, /guides/, /alternatives/）着陆表现与 CTA 转化事件
+        # 6. SEO/GEO 专题页（/en/, /guides/, /alternatives/）及所有触发过 seo_cta_click 的页面着陆表现与转化率
+        landing_params: list[Any] = [*params, days]
         seo_landing_stats = conn.execute(
             f"""
+            WITH target_pages AS (
+                SELECT DISTINCT
+                    e.website_id,
+                    COALESCE(NULLIF(e.url_path, ''), '/') AS path
+                FROM website_event e
+                JOIN website w ON w.website_id = e.website_id
+                WHERE w.deleted_at IS NULL
+                  AND e.created_at >= NOW() - (%s || ' days')::interval
+                  AND (
+                    e.url_path LIKE '/en%%'
+                    OR e.url_path LIKE '/guides/%%'
+                    OR e.url_path LIKE '/alternatives/%%'
+                    OR (e.event_type = 2 AND e.event_name = 'seo_cta_click')
+                  )
+                  {domain_clause}
+            )
             SELECT
                 w.domain,
-                COALESCE(NULLIF(e.url_path, ''), '/') AS path,
+                tp.path,
                 COUNT(e.event_id) FILTER (WHERE e.event_type = 1) AS pageviews,
                 COUNT(DISTINCT e.session_id) FILTER (WHERE e.event_type = 1) AS visitors,
                 COUNT(e.event_id) FILTER (WHERE e.event_type = 2 AND e.event_name = 'seo_cta_click') AS cta_clicks
-            FROM website_event e
-            JOIN website w ON w.website_id = e.website_id
-            WHERE w.deleted_at IS NULL
-              AND e.created_at >= NOW() - (%s || ' days')::interval
-              AND (
-                e.url_path LIKE '/en%%'
-                OR e.url_path LIKE '/guides/%%'
-                OR e.url_path LIKE '/alternatives/%%'
-                OR e.event_name = 'seo_cta_click'
-              )
-              {domain_clause}
-            GROUP BY w.domain, 2
-            ORDER BY pageviews DESC, cta_clicks DESC
+            FROM target_pages tp
+            JOIN website w ON w.website_id = tp.website_id
+            LEFT JOIN website_event e
+                ON e.website_id = tp.website_id
+                AND COALESCE(NULLIF(e.url_path, ''), '/') = tp.path
+                AND e.created_at >= NOW() - (%s || ' days')::interval
+            GROUP BY w.domain, tp.path
+            ORDER BY cta_clicks DESC, pageviews DESC
             LIMIT 30
             """,
-            params,
+            landing_params,
         ).fetchall()
 
     # 汇总渠道归因

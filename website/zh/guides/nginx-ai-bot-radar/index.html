@@ -72,7 +72,7 @@ access_log /var/log/nginx/indexradar.access.log indexradar_tsv;</code></pre>
 
         <h2>第二步：只读挂载给 IndexRadar 自动增量解析</h2>
         <p>在 <code>.env</code> 中配置 <code>HOST_NGINX_LOG_DIR=/var/log/nginx</code>。IndexRadar 每 60 秒根据 PostgreSQL 持久化的 <code>(inode, byte_offset)</code> 增量读取新增行，天然兼容 <code>logrotate</code> 日志切割，既不漏数据也不重复计数。</p>
-        <p style="margin-top:28px"><a class="btn btn-primary" href="../../#quickstart">1 分钟部署 IndexRadar</a></p>
+        <p style="margin-top:28px"><a class="btn btn-primary" href="../../#quickstart" data-umami-event="seo_cta_click" data-umami-event-cta="guide-deploy-zh">1 分钟部署 IndexRadar</a></p>
       </div>
     </section>
   </main>
