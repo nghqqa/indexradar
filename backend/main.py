@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import asyncio
 from collections import deque
 import datetime
@@ -59,6 +61,9 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
+# Prevent httpx/httpcore INFO logs from recording query-string credentials (e.g. Bing apikey, Baidu token)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 logger = logging.getLogger("seo_hub.main")
 
 COOKIE_NAME = "seo_hub_session"

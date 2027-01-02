@@ -189,6 +189,12 @@ class TestCoreLogic(unittest.TestCase):
             "zpocket.nghqqa.cn",
         )
 
+    def test_http_client_loggers_suppress_info_credential_leaks(self):
+        import logging
+
+        self.assertGreaterEqual(logging.getLogger("httpx").level, logging.WARNING)
+        self.assertGreaterEqual(logging.getLogger("httpcore").level, logging.WARNING)
+
 
 if __name__ == "__main__":
     unittest.main()
