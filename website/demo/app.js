@@ -6,7 +6,7 @@ import {
   applyStaticI18n,
   formatNumber,
   translateChannelLabel,
-} from "./i18n.js?v=1";
+} from "./i18n.js?v=2";
 
 const state = {
   tab: "overview",

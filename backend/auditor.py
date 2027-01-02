@@ -769,7 +769,7 @@ async def sample_sitemap_pages(domain: str, limit: int = 10) -> dict[str, Any]:
         if "<sitemapindex" in xml_text.lower():
             for raw_child in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", xml_text, flags=re.I):
                 cu = html.unescape(raw_child).strip()
-                if urlparse(cu).hostname and urlparse(cu).hostname.lower().lstrip("www.") == domain.lower().lstrip("www."):
+                if urlparse(cu).hostname and urlparse(cu).hostname.lower().removeprefix("www.") == domain.lower().removeprefix("www."):
                     c_resp, _, _ = await _fetch(client, cu)
                     if c_resp is not None and c_resp.status_code == 200:
                         xml_text = c_resp.text[:500_000]

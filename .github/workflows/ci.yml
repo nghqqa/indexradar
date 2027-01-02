@@ -26,6 +26,15 @@ jobs:
           PYTHONPATH=backend python -c "import config, db, auditor, log_parser, umami_service, growth_service, search_console_service, main, mcp_server; print('All modules imported cleanly')"
           PYTHONPATH=backend python -m unittest discover -s tests -v
 
+      - name: Frontend JS syntax & demo drift gate
+        run: |
+          node --check frontend/app.js
+          node --check frontend/i18n.js
+          node --check website/demo/demo-mock.js
+          node --check website/assets/site.js
+          python scripts/build_demo.py
+          git diff --exit-code website/demo/
+
       - name: Validate docker-compose.yml
         run: |
           cp .env.example .env

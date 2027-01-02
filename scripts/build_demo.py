@@ -5,6 +5,7 @@ Reuses the exact production UI (app.js, i18n.js, styles.css) plus demo-mock.js.
 """
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 
@@ -59,33 +60,61 @@ DEMO_BANNER_HTML = """  <div id="demo-ribbon" class="demo-ribbon" role="region" 
 """
 
 
+def _replace_once(html: str, old: str, new: str, label: str) -> str:
+    if old not in html:
+        raise RuntimeError(f"build_demo.py: expected marker not found ({label}): {old!r}")
+    return html.replace(old, new, 1)
+
+
+def _sub_once(html: str, pattern: str, repl: str, label: str) -> str:
+    updated, count = re.subn(pattern, repl, html, count=1)
+    if count != 1:
+        raise RuntimeError(f"build_demo.py: expected exactly 1 match for {label} (got {count})")
+    return updated
+
+
 def main() -> None:
     DEMO_DIR.mkdir(parents=True, exist_ok=True)
     for asset in ("app.js", "i18n.js", "styles.css"):
         shutil.copy2(FRONTEND / asset, DEMO_DIR / asset)
 
-    html = (FRONTEND / "index.html").read_text(encoding="utf-8")
+    html = (FRONTEND / "index.html").read_text(encoding="utf-8").replace("\r\n", "\n")
     # Update robots & SEO metadata for the public live demo
-    html = html.replace(
+    html = _replace_once(
+        html,
         '<meta name="robots" content="noindex, nofollow, noarchive" />',
         '<meta name="description" content="Interactive read-only live demo of IndexRadar — open-source self-hosted SEO & GEO observatory, AI crawler radar, and Search Console dashboard." />\n'
         '  <link rel="canonical" href="https://radar.nghqqa.cn/demo/" />',
-        1,
+        "robots meta",
     )
-    html = html.replace(
+    html = _replace_once(
+        html,
         "<title>IndexRadar · SEO &amp; GEO Observatory</title>",
         "<title>Live Demo · IndexRadar SEO &amp; GEO Observatory</title>",
-        1,
+        "title tag",
     )
-    html = html.replace('href="/static/styles.css?v=4"', 'href="./styles.css?v=4"')
-    html = html.replace("</head>", DEMO_BANNER_CSS + "</head>", 1)
-    html = html.replace("<body>\n", "<body>\n" + DEMO_BANNER_HTML, 1)
-    html = html.replace(
-        '<script src="/static/app.js?v=6" type="module"></script>',
-        '<script src="./demo-mock.js?v=1"></script>\n  <script src="./app.js?v=6" type="module"></script>',
-        1,
+    html = _sub_once(
+        html,
+        r'href="/static/styles\.css(\?v=[^"]+)?"',
+        r'href="./styles.css\1"',
+        "styles.css link",
     )
-    (DEMO_DIR / "index.html").write_text(html, encoding="utf-8")
+    html = _replace_once(html, "</head>", DEMO_BANNER_CSS + "</head>", "head closing tag")
+    html = _replace_once(html, "<body>\n", "<body>\n" + DEMO_BANNER_HTML, "body opening tag")
+    html = _sub_once(
+        html,
+        r'<script\s+src="/static/app\.js(\?v=[^"]+)?"\s+type="module"\s*></script>',
+        r'<script src="./demo-mock.js?v=1"></script>\n  <script src="./app.js\1" type="module"></script>',
+        "app.js module script",
+    )
+
+    if "/static/" in html:
+        raise RuntimeError("build_demo.py: unrewritten /static/ reference remains in website/demo/index.html")
+    if "./demo-mock.js" not in html or "./app.js" not in html or "./styles.css" not in html:
+        raise RuntimeError("build_demo.py: required demo asset references are missing")
+
+    with (DEMO_DIR / "index.html").open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(html)
     print(f"Built static read-only demo in {DEMO_DIR}")
 
 
