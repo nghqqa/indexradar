@@ -1,5 +1,6 @@
 import {
   getLang,
+  isZh,
   setLang,
   t,
   applyStaticI18n,
