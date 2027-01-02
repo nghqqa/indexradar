@@ -41,6 +41,7 @@ Documentation = "https://github.com/nghqqa/indexradar/blob/main/docs/mcp.md"
 
 [project.scripts]
 indexradar-mcp = "indexradar_mcp.server:main"
+indexradar-audit = "indexradar_mcp.audit_site:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["indexradar_mcp"]

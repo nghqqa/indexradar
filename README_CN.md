@@ -138,7 +138,16 @@ claude mcp add indexradar -s user -- python3 /你的路径/indexradar/mcp_server
 claude mcp add indexradar -s user -- python E:/indexradar/mcp_server.py           # Windows
 ```
 
-Docker / Glama 容器化部署请使用独立的非 root **`Dockerfile.mcp`**（根目录 `Dockerfile` 仍用于 Web Dashboard）。内置 5 个纯只读工具：`seo_geo_audit`（14 项 SEO+GEO 实时体检）、`seo_geo_compare`（2–5 站并发横向对比）、`seo_inspect_asset`（透视 `robots.txt`/`sitemap.xml`/`llms.txt`/Markdown 协商）、`seo_audit_local_repo`（本地项目离线体检）与 `seo_bot_log_summary`（Nginx AI 爬虫日志统计）。
+Docker / Glama 容器化部署请使用独立的非 root **`Dockerfile.mcp`**（根目录 `Dockerfile` 仍用于 Web Dashboard）。内置 6 个纯只读工具：`seo_geo_audit`（14 项 SEO+GEO 实时体检）、`seo_geo_compare`（2–5 站并发横向对比）、`seo_inspect_asset`（透视 `robots.txt`/`sitemap.xml`/`llms.txt`/Markdown 协商）、`seo_crawl_sitemap_sample`（Sitemap 内页并发抽检 4xx/重复标题/Canonical/薄内容）、`seo_audit_local_repo`（本地项目离线体检）与 `seo_bot_log_summary`（Nginx AI 爬虫日志统计）。
+
+### GitHub Actions PR 质量门禁（开箱即用 CI）
+
+将 [`deploy/github-action-seo-gate.yml`](./deploy/github-action-seo-gate.yml) 复制到你的网站仓库 `.github/workflows/seo-gate.yml`，每次提 PR 自动执行 14 项评分 + Sitemap 内页死链/重复标题抽检，并将 Markdown 评分表贴到 PR 评论（低于阈值自动拦阻合并）：
+
+```bash
+# 本机或 CI 中免克隆一行运行（uvx）
+uvx --from indexradar-mcp indexradar-audit https://example.com --sample-pages 10 --min-score 85 --fail-on-sample-errors
+```
 
 ### Glama MCP 目录页与在线试用
 

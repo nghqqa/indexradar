@@ -168,7 +168,16 @@ claude mcp add indexradar -s user -- python3 /absolute/path/to/indexradar/mcp_se
 claude mcp add indexradar -s user -- python C:/path/to/indexradar/mcp_server.py           # Windows
 ```
 
-For Docker / Glama hosting, use the standalone non-root **`Dockerfile.mcp`** (the root `Dockerfile` is reserved for the Web Dashboard). Exposes 5 strictly read-only tools: `seo_geo_audit`, `seo_geo_compare`, `seo_inspect_asset`, `seo_audit_local_repo`, and `seo_bot_log_summary`. See [`docs/mcp.md`](./docs/mcp.md) for JSON configs, Docker `-v` mounts, Clash/Mihomo Fake-IP setup, and example prompts.
+For Docker / Glama hosting, use the standalone non-root **`Dockerfile.mcp`** (the root `Dockerfile` is reserved for the Web Dashboard). Exposes 6 strictly read-only tools: `seo_geo_audit`, `seo_geo_compare`, `seo_inspect_asset`, `seo_crawl_sitemap_sample`, `seo_audit_local_repo`, and `seo_bot_log_summary`. See [`docs/mcp.md`](./docs/mcp.md) for JSON configs, Docker `-v` mounts, Clash/Mihomo Fake-IP setup, and example prompts.
+
+### GitHub Actions PR Quality Gate (Drop-In CI)
+
+Enforce an automated SEO & GEO score threshold (`--min-score 85`) plus Sitemap inner-page dead-link & duplicate-title checks on every pull request by copying [`deploy/github-action-seo-gate.yml`](./deploy/github-action-seo-gate.yml) into `.github/workflows/seo-gate.yml`:
+
+```bash
+# Run locally or in CI with zero clone (via uvx)
+uvx --from indexradar-mcp indexradar-audit https://example.com --sample-pages 10 --min-score 85 --fail-on-sample-errors
+```
 
 ### Glama MCP Server Listing
 

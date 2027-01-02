@@ -1283,6 +1283,280 @@ def format_markdown_report(result: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+_SITEMAP_LOC_RE = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>", re.IGNORECASE)
+_NON_HTML_EXT_RE = re.compile(
+    r"\.(xml|png|jpe?g|webp|gif|svg|ico|pdf|zip|gz|tar|txt|json|css|js|mjs|woff2?|ttf|mp4|webm|mp3)(\?.*)?$",
+    re.IGNORECASE,
+)
+
+
+def extract_sitemap_urls(xml_text: str, host: str, limit: int = 20) -> list[str]:
+    """Extract evenly sampled same-site HTML candidate URLs from sitemap XML."""
+    raw_locs = _SITEMAP_LOC_RE.findall(xml_text or "")
+    deduped: list[str] = []
+    seen: set[str] = set()
+    for raw in raw_locs:
+        u = html.unescape(raw).strip()
+        if not u or u in seen:
+            continue
+        parsed = urlparse(u)
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
+            continue
+        if not _hosts_match(parsed.hostname, host):
+            continue
+        if _NON_HTML_EXT_RE.search(parsed.path or ""):
+            continue
+        seen.add(u)
+        deduped.append(u)
+
+    cap = max(1, min(50, int(limit)))
+    if len(deduped) <= cap:
+        return deduped
+    # Deterministic spread: include first URL and evenly spaced entries across the sitemap
+    step = (len(deduped) - 1) / float(cap - 1) if cap > 1 else 1.0
+    picked: list[str] = []
+    picked_set: set[str] = set()
+    for i in range(cap):
+        idx = min(len(deduped) - 1, int(round(i * step)))
+        cand = deduped[idx]
+        if cand not in picked_set:
+            picked.append(cand)
+            picked_set.add(cand)
+    return picked
+
+
+def crawl_sitemap_sample(
+    raw_url: str,
+    sample_size: int = 10,
+    timeout: float = DEFAULT_TIMEOUT,
+) -> dict[str, Any]:
+    """Fetch /sitemap.xml and concurrently audit a sample of inner pages for 4xx/5xx, duplicate titles/descriptions, canonical, H1, and thin content."""
+    _, host, base_origin, port = validate_target_url(raw_url)
+    _assert_public_host(host, port, resolve_dns=True)
+    clamped_timeout = max(2.0, min(30.0, float(timeout)))
+    cap = max(1, min(20, int(sample_size)))
+
+    sitemap_url = base_origin + "/sitemap.xml"
+    sm_resp = fetch_url(sitemap_url, host, timeout=clamped_timeout)
+    if sm_resp.get("status") != 200:
+        alt_url = base_origin + "/sitemap-index.xml"
+        alt_resp = fetch_url(alt_url, host, timeout=clamped_timeout)
+        if alt_resp.get("status") == 200:
+            sm_resp = alt_resp
+            sitemap_url = alt_url
+
+    if sm_resp.get("status") != 200:
+        return {
+            "domain": host,
+            "sitemap_url": sitemap_url,
+            "sitemap_status": sm_resp.get("status"),
+            "total_sitemap_urls": 0,
+            "sampled_count": 0,
+            "ok_count": 0,
+            "error_count": 0,
+            "duplicate_titles": [],
+            "duplicate_descriptions": [],
+            "missing_canonical_count": 0,
+            "missing_h1_count": 0,
+            "thin_pages_count": 0,
+            "issues": [
+                {
+                    "priority": "P0",
+                    "category": "seo",
+                    "title": "Sitemap unavailable for inner-page sampling",
+                    "detail": f"GET {sitemap_url} returned HTTP {sm_resp.get('status') or 'ERR'} ({sm_resp.get('error') or 'unreachable'}).",
+                }
+            ],
+            "pages": [],
+        }
+
+    xml_text = sm_resp.get("text") or ""
+    # If this is a sitemap index pointing to child .xml files, follow the first same-host child sitemap
+    if "<sitemapindex" in xml_text.lower():
+        child_locs = _SITEMAP_LOC_RE.findall(xml_text)
+        for raw_child in child_locs:
+            child_url = html.unescape(raw_child).strip()
+            cp = urlparse(child_url)
+            if cp.scheme.lower() in ("http", "https") and cp.hostname and _hosts_match(cp.hostname, host):
+                child_resp = fetch_url(child_url, host, timeout=clamped_timeout)
+                if child_resp.get("status") == 200 and (child_resp.get("text") or ""):
+                    xml_text = child_resp.get("text") or ""
+                    sitemap_url = child_url
+                    break
+
+    total_urls, _ = extract_sitemap_count(xml_text)
+    sample_urls = extract_sitemap_urls(xml_text, host, limit=cap)
+
+    def _audit_one(u: str) -> dict[str, Any]:
+        resp = fetch_url(u, host, timeout=clamped_timeout)
+        st = resp.get("status")
+        if st != 200:
+            return {
+                "url": u,
+                "status": st,
+                "ttfb_ms": resp.get("ms", 0),
+                "title": "",
+                "description": "",
+                "canonical": "",
+                "canonical_ok": False,
+                "h1_count": 0,
+                "text_length": 0,
+                "error": resp.get("error") or f"HTTP {st}",
+            }
+        meta = parse_html_metadata(resp.get("text") or "")
+        canon = (meta.get("canonical") or "").strip()
+        canon_ok = False
+        if canon:
+            cp = urlparse(canon)
+            canon_ok = bool(cp.scheme in ("http", "https") and cp.hostname and _hosts_match(cp.hostname, host))
+        return {
+            "url": u,
+            "status": 200,
+            "ttfb_ms": resp.get("ms", 0),
+            "title": (meta.get("title") or "").strip(),
+            "description": (meta.get("description") or "").strip(),
+            "canonical": canon,
+            "canonical_ok": canon_ok,
+            "h1_count": len(meta.get("h1_list") or []),
+            "text_length": int(meta.get("visible_text_len") or 0),
+            "error": None,
+        }
+
+    pages: list[dict[str, Any]] = []
+    if sample_urls:
+        with ThreadPoolExecutor(max_workers=min(4, len(sample_urls))) as pool:
+            pages = list(pool.map(_audit_one, sample_urls))
+
+    ok_pages = [p for p in pages if p["status"] == 200]
+    err_pages = [p for p in pages if p["status"] != 200]
+
+    title_map: dict[str, list[str]] = {}
+    desc_map: dict[str, list[str]] = {}
+    missing_canon = 0
+    missing_h1 = 0
+    thin_pages = 0
+    for p in ok_pages:
+        if p["title"]:
+            title_map.setdefault(p["title"].lower(), []).append(p["url"])
+        if p["description"]:
+            desc_map.setdefault(p["description"].lower(), []).append(p["url"])
+        if not p["canonical_ok"]:
+            missing_canon += 1
+        if p["h1_count"] == 0:
+            missing_h1 += 1
+        if p["text_length"] < 250:
+            thin_pages += 1
+
+    dup_titles = [{"value": k, "urls": v} for k, v in title_map.items() if len(v) > 1]
+    dup_descs = [{"value": k, "urls": v} for k, v in desc_map.items() if len(v) > 1]
+
+    issues: list[dict[str, str]] = []
+    if err_pages:
+        sample_bad = ", ".join(f"{p['url']} ({p['status'] or 'ERR'})" for p in err_pages[:3])
+        issues.append(
+            {
+                "priority": "P0",
+                "category": "availability",
+                "title": f"{len(err_pages)} sampled sitemap URL(s) returned non-200",
+                "detail": f"Remove dead links from sitemap.xml or add 301 redirects: {sample_bad}",
+            }
+        )
+    if dup_titles:
+        issues.append(
+            {
+                "priority": "P1",
+                "category": "seo",
+                "title": f"{len(dup_titles)} duplicate <title> group(s) across sampled pages",
+                "detail": "Give each indexable page a unique <title> targeting its own primary intent to avoid keyword cannibalization.",
+            }
+        )
+    if dup_descs:
+        issues.append(
+            {
+                "priority": "P2",
+                "category": "seo",
+                "title": f"{len(dup_descs)} duplicate meta description group(s)",
+                "detail": "Differentiate meta descriptions across subpages to improve SERP CTR.",
+            }
+        )
+    if missing_canon:
+        issues.append(
+            {
+                "priority": "P1",
+                "category": "seo",
+                "title": f"{missing_canon}/{len(ok_pages)} sampled page(s) missing valid self-domain canonical",
+                "detail": "Add a same-origin absolute <link rel=\"canonical\"> tag on every subpage.",
+            }
+        )
+    if missing_h1:
+        issues.append(
+            {
+                "priority": "P1",
+                "category": "seo",
+                "title": f"{missing_h1}/{len(ok_pages)} sampled page(s) missing <h1>",
+                "detail": "Include one clear semantic <h1> headline per page.",
+            }
+        )
+    if thin_pages:
+        issues.append(
+            {
+                "priority": "P2",
+                "category": "geo",
+                "title": f"{thin_pages}/{len(ok_pages)} sampled page(s) have thin SSR content (<250 chars)",
+                "detail": "Expand server-rendered prose or FAQ content so search & AI crawlers can extract complete answers.",
+            }
+        )
+
+    return {
+        "domain": host,
+        "sitemap_url": sitemap_url,
+        "sitemap_status": 200,
+        "total_sitemap_urls": total_urls,
+        "sampled_count": len(pages),
+        "ok_count": len(ok_pages),
+        "error_count": len(err_pages),
+        "duplicate_titles": dup_titles,
+        "duplicate_descriptions": dup_descs,
+        "missing_canonical_count": missing_canon,
+        "missing_h1_count": missing_h1,
+        "thin_pages_count": thin_pages,
+        "issues": issues,
+        "pages": pages,
+    }
+
+
+def format_sample_markdown(sample: dict[str, Any]) -> str:
+    """Render sitemap inner-page sample audit results as Markdown."""
+    lines = [
+        f"## Sitemap Inner-Page Sample Audit: `{sample['domain']}`",
+        "",
+        f"- **Sitemap:** {sample['sitemap_url']} (`{sample['total_sitemap_urls']}` total URLs · `{sample['sampled_count']}` sampled)",
+        (
+            f"- **Health:** `{sample['ok_count']}/{sample['sampled_count']}` HTTP 200 · "
+            f"`{sample['error_count']}` errors · `{len(sample['duplicate_titles'])}` dup titles · "
+            f"`{sample['missing_canonical_count']}` missing canonical · `{sample['missing_h1_count']}` missing H1 · "
+            f"`{sample['thin_pages_count']}` thin pages"
+        ),
+        "",
+        "| URL | HTTP | TTFB | Canonical | H1 | Chars | Title |",
+        "| :--- | :-: | :-: | :-: | :-: | :-: | :--- |",
+    ]
+    for p in sample.get("pages", []):
+        st = f"`{p['status']}`" if p.get("status") else "`ERR`"
+        title_cell = (p.get("title") or p.get("error") or "—")[:60].replace("|", "\\|")
+        canon_cell = "yes" if p.get("canonical_ok") else "no"
+        lines.append(
+            f"| {p['url']} | {st} | {p.get('ttfb_ms', 0)}ms | {canon_cell} | {p.get('h1_count', 0)} | {p.get('text_length', 0)} | {title_cell} |"
+        )
+    lines.extend(["", "### Inner-Page Issues"])
+    if not sample.get("issues"):
+        lines.append("- None. All sampled sitemap pages passed status, uniqueness, canonical, H1, and content thickness checks.")
+    else:
+        for iss in sample["issues"]:
+            lines.append(f"- **[{iss['priority']}]** ({iss['category']}) **{iss['title']}** — {iss['detail']}")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Read-only 14-point SEO & GEO audit CLI (IndexRadar rubric: SEO 50 + GEO 50 = 100).",
@@ -1296,10 +1570,37 @@ def main(argv: list[str] | None = None) -> int:
         default="global",
         help="Site audience focus; 'cn' grants a 4/8 hreflang baseline when <2 alternates exist.",
     )
+    parser.add_argument(
+        "--sample-pages",
+        type=int,
+        default=0,
+        help="Optionally sample and audit N inner URLs from /sitemap.xml (0..20, default: 0).",
+    )
+    parser.add_argument(
+        "--min-score",
+        type=int,
+        default=0,
+        help="CI quality gate: exit with code 3 if overall_score < MIN_SCORE (0..100, default: 0).",
+    )
+    parser.add_argument(
+        "--fail-on-sample-errors",
+        action="store_true",
+        help="CI quality gate: exit with code 3 if any sampled sitemap page returns non-200.",
+    )
+    parser.add_argument(
+        "--step-summary",
+        action="store_true",
+        help="Append Markdown output to GITHUB_STEP_SUMMARY when running inside GitHub Actions.",
+    )
     args = parser.parse_args(argv)
 
     try:
         result = audit_url(args.url, timeout=args.timeout, region_focus=args.region_focus)
+        sample_result = (
+            crawl_sitemap_sample(args.url, sample_size=args.sample_pages, timeout=args.timeout)
+            if args.sample_pages and args.sample_pages > 0
+            else None
+        )
     except ValueError as exc:
         if args.as_json:
             print(json.dumps({"error": str(exc), "url": args.url}, ensure_ascii=False, indent=2))
@@ -1313,11 +1614,38 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Audit failed: {exc}", file=sys.stderr)
         return 1
 
+    if sample_result is not None:
+        result["sitemap_sample"] = sample_result
+
+    md_output = format_markdown_report(result)
+    if sample_result is not None:
+        md_output = md_output + "\n\n" + format_sample_markdown(sample_result)
+
+    if args.step_summary:
+        summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
+        if summary_path:
+            with open(summary_path, "a", encoding="utf-8") as fh:
+                fh.write(md_output + "\n")
+
     if args.as_json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
-        print(format_markdown_report(result))
-    return 0
+        print(md_output)
+
+    gate_failed = False
+    if args.min_score > 0 and int(result.get("overall_score", 0)) < args.min_score:
+        print(
+            f"CI Gate failed: overall_score {result.get('overall_score', 0)} < min_score {args.min_score}",
+            file=sys.stderr,
+        )
+        gate_failed = True
+    if args.fail_on_sample_errors and sample_result is not None and int(sample_result.get("error_count", 0)) > 0:
+        print(
+            f"CI Gate failed: {sample_result['error_count']} sampled sitemap page(s) returned non-200",
+            file=sys.stderr,
+        )
+        gate_failed = True
+    return 3 if gate_failed else 0
 
 
 if __name__ == "__main__":

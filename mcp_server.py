@@ -4,12 +4,13 @@
 Zero third-party dependencies (Python 3.10+ standard library only).
 Implements newline-delimited JSON-RPC 2.0 over stdio (MCP protocol 2025-06-18).
 
-Tools (5 read-only tools):
-    seo_geo_audit(url, ...)          Run live 14-point SEO (50) + GEO (50) = 100 audit on a URL
-    seo_geo_compare(urls, ...)       Benchmark 2-5 websites side-by-side across SEO & GEO metrics
-    seo_inspect_asset(url, asset)    Inspect robots.txt, sitemap.xml, llms.txt, llms-full.txt, or markdown negotiation
-    seo_audit_local_repo(path, ...)  Offline 14-point SEO & GEO audit on a local web repo or build directory
-    seo_bot_log_summary(log_path)    Summarize AI & search crawler hits, status codes, and 4xx/5xx errors from Nginx logs
+Tools (6 read-only tools):
+    seo_geo_audit(url, ...)             Run live 14-point SEO (50) + GEO (50) = 100 audit on a URL
+    seo_geo_compare(urls, ...)          Benchmark 2-5 websites side-by-side across SEO & GEO metrics
+    seo_inspect_asset(url, asset)       Inspect robots.txt, sitemap.xml, llms.txt, llms-full.txt, or markdown negotiation
+    seo_crawl_sitemap_sample(url, ...)  Sample and audit inner URLs from /sitemap.xml for 4xx/5xx, duplicate titles, canonical, H1, and thin content
+    seo_audit_local_repo(path, ...)     Offline 14-point SEO & GEO audit on a local web repo or build directory
+    seo_bot_log_summary(log_path)       Summarize AI & search crawler hits, status codes, and 4xx/5xx errors from Nginx logs
 
 Usage (any MCP client):
     claude mcp add indexradar -s user -- python /path/to/indexradar/mcp_server.py
@@ -55,9 +56,11 @@ SERVER_INSTRUCTIONS = (
     "to compare SEO/GEO scores, TTFB, SSR text thickness, sitemap size, and AI crawler readiness side-by-side.\n"
     "3. Deep asset inspection: call `seo_inspect_asset` to inspect raw `robots.txt` (with AI bot policy breakdown), "
     "`sitemap.xml` (with URL count and samples), `llms.txt`, `llms-full.txt`, or `Accept: text/markdown` negotiation.\n"
-    "4. Pre-deploy / offline audit: call `seo_audit_local_repo` on a local frontend/static project directory "
+    "4. Inner-page sitemap sampling: call `seo_crawl_sitemap_sample` on a live site to concurrently audit 1-20 inner URLs "
+    "from `/sitemap.xml` for 4xx/5xx broken pages, duplicate titles/descriptions, missing canonicals, missing H1s, and thin SSR content.\n"
+    "5. Pre-deploy / offline audit: call `seo_audit_local_repo` on a local frontend/static project directory "
     "(HTML, Astro, Vite, Next.js, Docs) to audit without network access.\n"
-    "5. Crawler log radar: call `seo_bot_log_summary` on a local Nginx access log (standard Combined or IndexRadar TSV) "
+    "6. Crawler log radar: call `seo_bot_log_summary` on a local Nginx access log (standard Combined or IndexRadar TSV) "
     "to inspect AI bot vs. search bot volume, 2xx/3xx/4xx/5xx health, and top crawler error paths.\n\n"
     "Fallback & troubleshooting guidance:\n"
     "- If a live URL check fails due to a local TUN Fake-IP proxy (`198.18.0.0/15`, e.g., Clash/Mihomo/Surge), "
@@ -297,6 +300,25 @@ def t_seo_geo_compare(
 def _markdown_fence(content: str, min_len: int = 4) -> str:
     max_run = max((len(m.group(0)) for m in re.finditer(r"`+", content)), default=0)
     return "`" * max(min_len, max_run + 1)
+
+
+def t_seo_crawl_sitemap_sample(
+    url: str,
+    sample_pages: int = 10,
+    timeout: float = audit_site.DEFAULT_TIMEOUT,
+    output_format: str = "markdown",
+) -> str:
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError("'url' must be a non-empty http:// or https:// URL string.")
+    fmt = (output_format or "markdown").strip().lower()
+    if fmt not in ("markdown", "json"):
+        raise ValueError("'format' must be 'markdown' or 'json'.")
+    cap = _clamp_int(sample_pages, "sample_pages", 10, 1, 20)
+    clamped_timeout = _clamp_timeout(timeout)
+    result = audit_site.crawl_sitemap_sample(url.strip(), sample_size=cap, timeout=clamped_timeout)
+    if fmt == "json":
+        return json.dumps(result, ensure_ascii=False, indent=2)
+    return audit_site.format_sample_markdown(result)
 
 
 def t_seo_inspect_asset(
@@ -810,6 +832,49 @@ TOOLS: list[dict[str, Any]] = [
         "annotations": _READONLY_NETWORK_ANNOTATIONS,
     },
     {
+        "name": "seo_crawl_sitemap_sample",
+        "description": (
+            "Fetch a live website's /sitemap.xml (with /sitemap-index.xml fallback) and concurrently audit a sample "
+            "of 1 to 20 inner HTML pages for non-200 status codes (4xx/5xx), duplicate <title> or meta descriptions, "
+            "missing/off-domain canonical tags, missing <h1> headlines, and thin SSR content (<250 visible chars). "
+            "Read-only and SSRF-protected. "
+            "（抓取目标站 /sitemap.xml 并并发抽检 1-20 个内页，自动排查 4xx/5xx 死链、重复 Title/Description、缺失 Canonical/H1 与薄内容页。）"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["url"],
+            "properties": {
+                "url": {
+                    "type": "string",
+                    "minLength": 8,
+                    "description": "Base http:// or https:// URL of the target website (e.g. 'https://example.com').",
+                },
+                "sample_pages": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "default": 10,
+                    "description": "Number of inner sitemap URLs to sample and audit (clamped to 1..20, default: 10).",
+                },
+                "timeout": {
+                    "type": "number",
+                    "minimum": 2,
+                    "maximum": 30,
+                    "default": 10,
+                    "description": "Per-request HTTP timeout in seconds (clamped to 2..30).",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["markdown", "json"],
+                    "default": "markdown",
+                    "description": "Output format: 'markdown' (default table & issue summary) or 'json' (structured payload).",
+                },
+            },
+        },
+        "annotations": _READONLY_NETWORK_ANNOTATIONS,
+    },
+    {
         "name": "seo_audit_local_repo",
         "description": (
             "Run an offline, read-only 14-point SEO & GEO audit against a local website repository or build output directory "
@@ -1027,6 +1092,13 @@ def dispatch(name: str, args_dict: dict[str, Any]) -> str:
             asset=args_dict.get("asset", ""),
             timeout=args_dict.get("timeout", audit_site.DEFAULT_TIMEOUT),
             max_chars=args_dict.get("max_chars", 4000),
+        )
+    if name == "seo_crawl_sitemap_sample":
+        return t_seo_crawl_sitemap_sample(
+            url=args_dict.get("url", ""),
+            sample_pages=args_dict.get("sample_pages", 10),
+            timeout=args_dict.get("timeout", audit_site.DEFAULT_TIMEOUT),
+            output_format=args_dict.get("format", "markdown"),
         )
     if name == "seo_audit_local_repo":
         return t_seo_audit_local_repo(

@@ -4,6 +4,7 @@ import asyncio
 import ctypes
 import datetime
 import gc
+import html
 import json
 import logging
 import re
@@ -653,4 +654,139 @@ async def fetch_site_asset(domain: str, asset_type: str) -> dict[str, Any]:
         "ms": ms,
         "content_type": resp.headers.get("content-type", ""),
         "content": resp.text[:40000],
+    }
+
+
+_SAMPLE_NON_HTML_RE = re.compile(
+    r"\.(xml|png|jpe?g|webp|gif|svg|ico|pdf|zip|gz|tar|txt|json|css|js|mjs|woff2?|ttf|mp4|webm|mp3)(\?.*)?$",
+    re.IGNORECASE,
+)
+
+
+async def sample_sitemap_pages(domain: str, limit: int = 10) -> dict[str, Any]:
+    """On-demand concurrent sampling of inner pages from /sitemap.xml (max 20 pages, bounded memory)."""
+    cap = max(1, min(20, int(limit)))
+    base = f"https://{domain}"
+    timeout = httpx.Timeout(AUDIT_TIMEOUT_SECONDS, connect=6.0)
+    async with httpx.AsyncClient(timeout=timeout, verify=False) as client:
+        sm_url = f"{base}/sitemap.xml"
+        sm_resp, _, sm_err = await _fetch(client, sm_url)
+        if sm_resp is None or sm_resp.status_code != 200:
+            alt_url = f"{base}/sitemap-index.xml"
+            alt_resp, _, alt_err = await _fetch(client, alt_url)
+            if alt_resp is not None and alt_resp.status_code == 200:
+                sm_resp, sm_url, sm_err = alt_resp, alt_url, None
+            elif sm_err is None:
+                sm_err = alt_err
+
+        if sm_resp is None or sm_resp.status_code != 200:
+            return {
+                "domain": domain,
+                "sitemap_url": sm_url,
+                "total_sitemap_urls": 0,
+                "sampled_count": 0,
+                "ok_count": 0,
+                "error_count": 0,
+                "duplicate_titles": [],
+                "missing_canonical_count": 0,
+                "missing_h1_count": 0,
+                "thin_pages_count": 0,
+                "error": sm_err or f"HTTP {sm_resp.status_code if sm_resp else 'ERR'}",
+                "pages": [],
+            }
+
+        xml_text = sm_resp.text[:500_000]
+        if "<sitemapindex" in xml_text.lower():
+            for raw_child in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", xml_text, flags=re.I):
+                cu = html.unescape(raw_child).strip()
+                if urlparse(cu).hostname and urlparse(cu).hostname.lower().lstrip("www.") == domain.lower().lstrip("www."):
+                    c_resp, _, _ = await _fetch(client, cu)
+                    if c_resp is not None and c_resp.status_code == 200:
+                        xml_text = c_resp.text[:500_000]
+                        sm_url = cu
+                        break
+
+        raw_locs = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", xml_text, flags=re.I)
+        dom_norm = domain.lower().removeprefix("www.")
+        deduped: list[str] = []
+        seen: set[str] = set()
+        for raw in raw_locs:
+            u = html.unescape(raw).strip()
+            if not u or u in seen:
+                continue
+            pu = urlparse(u)
+            if pu.scheme not in ("http", "https") or not pu.hostname:
+                continue
+            if pu.hostname.lower().removeprefix("www.") != dom_norm:
+                continue
+            if _SAMPLE_NON_HTML_RE.search(pu.path or ""):
+                continue
+            seen.add(u)
+            deduped.append(u)
+
+        if len(deduped) <= cap:
+            sample_urls = deduped
+        else:
+            step = (len(deduped) - 1) / float(cap - 1) if cap > 1 else 1.0
+            sample_urls = list(dict.fromkeys(deduped[min(len(deduped) - 1, int(round(i * step)))] for i in range(cap)))
+
+        sem = asyncio.Semaphore(4)
+
+        async def _probe(u: str) -> dict[str, Any]:
+            async with sem:
+                resp, ms, err = await _fetch(client, u)
+                if resp is None or resp.status_code != 200:
+                    return {
+                        "url": u,
+                        "status": resp.status_code if resp is not None else None,
+                        "ttfb_ms": ms,
+                        "title": "",
+                        "canonical_ok": False,
+                        "h1_count": 0,
+                        "text_length": 0,
+                        "error": err or (f"HTTP {resp.status_code}" if resp is not None else "ERR"),
+                    }
+                soup = BeautifulSoup(resp.text[:250_000], "lxml")
+                title = (soup.title.string or "").strip() if soup.title and soup.title.string else ""
+                canon_tag = soup.find("link", attrs={"rel": lambda v: v and "canonical" in [x.lower() for x in (v if isinstance(v, list) else [v])]})
+                canon = (canon_tag.get("href") or "").strip() if canon_tag else ""
+                cp = urlparse(canon)
+                canon_ok = bool(cp.scheme in ("http", "https") and cp.hostname and cp.hostname.lower().removeprefix("www.") == dom_norm)
+                h1_count = len([h for h in soup.find_all("h1") if h.get_text(" ", strip=True)])
+                for tag in soup(["script", "style", "noscript", "svg"]):
+                    tag.decompose()
+                text_len = len(re.sub(r"\s+", " ", soup.get_text(" ", strip=True)))
+                soup.decompose()
+                return {
+                    "url": u,
+                    "status": 200,
+                    "ttfb_ms": ms,
+                    "title": title[:120],
+                    "canonical_ok": canon_ok,
+                    "h1_count": h1_count,
+                    "text_length": text_len,
+                    "error": None,
+                }
+
+        pages = list(await asyncio.gather(*[_probe(u) for u in sample_urls])) if sample_urls else []
+
+    ok_pages = [p for p in pages if p["status"] == 200]
+    title_groups: dict[str, list[str]] = {}
+    for p in ok_pages:
+        if p["title"]:
+            title_groups.setdefault(p["title"].lower(), []).append(p["url"])
+    dup_titles = [{"title": k, "count": len(v), "urls": v} for k, v in title_groups.items() if len(v) > 1]
+    _trim_memory()
+    return {
+        "domain": domain,
+        "sitemap_url": sm_url,
+        "total_sitemap_urls": len(deduped),
+        "sampled_count": len(pages),
+        "ok_count": len(ok_pages),
+        "error_count": len(pages) - len(ok_pages),
+        "duplicate_titles": dup_titles,
+        "missing_canonical_count": sum(1 for p in ok_pages if not p["canonical_ok"]),
+        "missing_h1_count": sum(1 for p in ok_pages if p["h1_count"] == 0),
+        "thin_pages_count": sum(1 for p in ok_pages if p["text_length"] < 250),
+        "pages": pages,
     }

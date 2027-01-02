@@ -167,6 +167,7 @@ class TestIndexRadarMcpProtocol(unittest.TestCase):
                 "seo_geo_audit",
                 "seo_geo_compare",
                 "seo_inspect_asset",
+                "seo_crawl_sitemap_sample",
                 "seo_audit_local_repo",
                 "seo_bot_log_summary",
             ],
@@ -525,6 +526,34 @@ class TestIndexRadarMcpTools(unittest.TestCase):
             self.assertIn("Bingbot", summary)
             self.assertIn("/missing-page", summary)
             self.assertIn("Baiduspider", summary)
+
+    @patch.object(mcp_server.audit_site, "crawl_sitemap_sample")
+    def test_seo_crawl_sitemap_sample_markdown_and_json(self, mock_sample):
+        mock_sample.return_value = {
+            "domain": "example.com",
+            "sitemap_url": "https://example.com/sitemap.xml",
+            "sitemap_status": 200,
+            "total_sitemap_urls": 12,
+            "sampled_count": 2,
+            "ok_count": 2,
+            "error_count": 0,
+            "duplicate_titles": [],
+            "duplicate_descriptions": [],
+            "missing_canonical_count": 0,
+            "missing_h1_count": 0,
+            "thin_pages_count": 0,
+            "issues": [],
+            "pages": [
+                {"url": "https://example.com/", "status": 200, "ttfb_ms": 20, "title": "Home", "canonical_ok": True, "h1_count": 1, "text_length": 1200, "error": None},
+                {"url": "https://example.com/docs", "status": 200, "ttfb_ms": 25, "title": "Docs", "canonical_ok": True, "h1_count": 1, "text_length": 900, "error": None},
+            ],
+        }
+        md = mcp_server.dispatch("seo_crawl_sitemap_sample", {"url": "https://example.com", "sample_pages": 5})
+        self.assertIn("Sitemap Inner-Page Sample Audit: `example.com`", md)
+        self.assertIn("2/2", md)
+        raw = mcp_server.dispatch("seo_crawl_sitemap_sample", {"url": "https://example.com", "format": "json"})
+        parsed = json.loads(raw)
+        self.assertEqual(parsed["sampled_count"], 2)
 
 
 if __name__ == "__main__":

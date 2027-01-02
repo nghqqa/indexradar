@@ -1279,6 +1279,69 @@ async function renderDrawerContent(site) {
       <pre id="drawer-asset-code" class="asset-code">${esc(t("dr.loading"))}</pre>
     `;
     await loadDrawerAsset(site.id, state.drawerAsset);
+  } else if (state.drawerTab === "sample") {
+    body.innerHTML = `
+      <div class="asset-toolbar">
+        <div>
+          <h4 style="margin:0 0 3px;font-size:14px">${esc(t("dr.sampleTitle"))}</h4>
+          <p class="panel-sub" style="margin:0">${esc(t("dr.sampleSub"))}</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-xs" id="btn-run-sample">${esc(t("dr.sampleRun"))}</button>
+      </div>
+      <div id="drawer-sample-summary" class="caption mono">${esc(t("dr.sampleLoading"))}</div>
+      <div class="table-wrap">
+        <table class="data-table" id="drawer-sample-table">
+          <thead><tr><th>URL</th><th class="col-right">HTTP</th><th class="col-right">Canonical</th><th class="col-right">H1</th><th class="col-right">${esc(t("au.thText"))}</th><th>Title</th></tr></thead>
+          <tbody><tr><td colspan="6" class="empty-state">${esc(t("dr.sampleLoading"))}</td></tr></tbody>
+        </table>
+      </div>
+    `;
+    const runSample = async () => {
+      const sumEl = $("#drawer-sample-summary");
+      const tbody = $("#drawer-sample-table tbody");
+      if (sumEl) sumEl.textContent = t("dr.sampleLoading");
+      try {
+        const res = await api(`/api/sites/${site.id}/sample-audit?limit=10`);
+        if (sumEl) {
+          sumEl.textContent = t("dr.sampleSummary", {
+            ok: res.ok_count || 0,
+            sampled: res.sampled_count || 0,
+            total: res.total_sitemap_urls || 0,
+            errs: res.error_count || 0,
+            dups: (res.duplicate_titles || []).length,
+            canon: res.missing_canonical_count || 0,
+            thin: res.thin_pages_count || 0,
+          });
+        }
+        const pages = res.pages || [];
+        if (tbody) {
+          tbody.innerHTML = pages.length
+            ? pages
+                .map((p) => {
+                  const shortUrl = p.url.replace(/^https?:\/\/[^/]+/, "") || "/";
+                  const stPill =
+                    p.status === 200
+                      ? `<span class="status-line num"><span class="dot-ok"></span>200</span>`
+                      : `<span class="pill pill-err">${esc(p.status || "ERR")}</span>`;
+                  return `
+                  <tr>
+                    <td class="mono" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(p.url)}"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(shortUrl)}</a></td>
+                    <td class="col-right">${stPill}</td>
+                    <td class="col-right">${p.canonical_ok ? "✓" : `<span style="color:var(--err)">✕</span>`}</td>
+                    <td class="col-right num">${p.h1_count || 0}</td>
+                    <td class="col-right num" style="color:${(p.text_length || 0) < 250 ? "var(--warn)" : "var(--ink-2)"}">${fmtNum(p.text_length || 0)}</td>
+                    <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(p.title || p.error || "")}">${esc(p.title || p.error || "—")}</td>
+                  </tr>`;
+                })
+                .join("")
+            : `<tr><td colspan="6" class="empty-state">${esc(res.error || t("dr.sampleEmpty"))}</td></tr>`;
+        }
+      } catch (err) {
+        if (sumEl) sumEl.textContent = t("dr.fetchFail", { msg: err.message });
+      }
+    };
+    $("#btn-run-sample")?.addEventListener("click", runSample);
+    await runSample();
   }
 }
 

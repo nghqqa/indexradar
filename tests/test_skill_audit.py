@@ -360,6 +360,73 @@ class TestSkillAudit(unittest.TestCase):
             self.assertIn("| # | Category | Check | Score | Status | Finding |", md_text)
             self.assertIn("https://github.com/nghqqa/indexradar", md_text)
 
+    def test_sitemap_sample_extraction_crawl_and_ci_gates(self):
+        xml = """
+        <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+          <url><loc>https://example.com/</loc></url>
+          <url><loc>https://example.com/pricing</loc></url>
+          <url><loc>https://example.com/docs/intro</loc></url>
+          <url><loc>https://example.com/broken</loc></url>
+          <url><loc>https://example.com/logo.png</loc></url>
+          <url><loc>https://other.org/ignored</loc></url>
+        </urlset>
+        """
+        urls = audit_site.extract_sitemap_urls(xml, "example.com", limit=10)
+        self.assertEqual(
+            urls,
+            [
+                "https://example.com/",
+                "https://example.com/pricing",
+                "https://example.com/docs/intro",
+                "https://example.com/broken",
+            ],
+        )
+
+        dup_html = (
+            "<html><head><title>Shared Title</title>"
+            "<meta name='description' content='Shared description'>"
+            "<link rel='canonical' href='https://example.com/pricing'></head>"
+            "<body><h1>Pricing</h1>" + ("Detailed content " * 25) + "</body></html>"
+        )
+        thin_html = "<html><head><title>Shared Title</title></head><body>Short</body></html>"
+
+        def fake_fetch(url, host, timeout=10.0, extra_headers=None):
+            if url.endswith("/sitemap.xml"):
+                return {"status": 200, "text": xml, "ms": 10, "error": None}
+            if url.endswith("/broken"):
+                return {"status": 404, "text": "Not Found", "ms": 12, "error": "HTTP 404"}
+            if url.endswith("/docs/intro"):
+                return {"status": 200, "text": thin_html, "ms": 15, "error": None}
+            return {"status": 200, "text": dup_html, "ms": 14, "error": None}
+
+        with patch.object(audit_site, "_assert_public_host", return_value=None), patch.object(
+            audit_site, "fetch_url", side_effect=fake_fetch
+        ):
+            sample = audit_site.crawl_sitemap_sample("https://example.com", sample_size=10)
+        self.assertEqual(sample["sampled_count"], 4)
+        self.assertEqual(sample["ok_count"], 3)
+        self.assertEqual(sample["error_count"], 1)
+        self.assertEqual(len(sample["duplicate_titles"]), 1)
+        self.assertEqual(sample["missing_canonical_count"], 1)
+        self.assertEqual(sample["missing_h1_count"], 1)
+        self.assertEqual(sample["thin_pages_count"], 1)
+        md = audit_site.format_sample_markdown(sample)
+        self.assertIn("Sitemap Inner-Page Sample Audit", md)
+        self.assertIn("/broken", md)
+
+        # CLI --min-score and --fail-on-sample-errors return exit code 3
+        low_audit = {"domain": "example.com", "overall_score": 72, "seo_score": 36, "geo_score": 36, "http_status": 200, "ttfb_ms": 50, "final_url": "https://example.com/", "text_length": 500, "sitemap_urls": 4, "hreflang_count": 0, "has_llms": False, "has_llms_full": False, "supports_markdown": False, "breakdown": [], "issues": [], "checks": {}}
+        with patch.object(audit_site, "audit_url", return_value=low_audit), patch.object(
+            audit_site, "crawl_sitemap_sample", return_value=sample
+        ):
+            out = io.StringIO()
+            err = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = audit_site.main(["https://example.com", "--sample-pages", "4", "--min-score", "85", "--fail-on-sample-errors"])
+            self.assertEqual(code, 3)
+            self.assertIn("min_score 85", err.getvalue())
+            self.assertIn("sampled sitemap page(s)", err.getvalue())
+
     def test_skill_frontmatter_and_line_budget(self):
         skill_md = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
         fm, body = _parse_simple_frontmatter(skill_md)

@@ -1061,6 +1061,32 @@
       const assetType = url.searchParams.get("asset_type") || "robots";
       return jsonResponse(buildAssetPreview(Number(assetMatch[1]), assetType));
     }
+    const sampleMatch = p.match(/^\/api\/sites\/(\d+)\/sample-audit$/);
+    if (sampleMatch) {
+      const sid = Number(sampleMatch[1]);
+      const s = DEMO_SITES.find((x) => x.id === sid) || DEMO_SITES[0];
+      const dom = s.domain;
+      const pages = [
+        { url: `https://${dom}/`, status: 200, ttfb_ms: s.ttfb_ms, title: s.checks.title, canonical_ok: true, h1_count: 1, text_length: s.text_length, error: null },
+        { url: `https://${dom}/guides/`, status: 200, ttfb_ms: s.ttfb_ms + 18, title: `${s.name} Guides & Architecture`, canonical_ok: true, h1_count: 1, text_length: 2450, error: null },
+        { url: `https://${dom}/pricing/`, status: 200, ttfb_ms: s.ttfb_ms + 24, title: `${s.name} Pricing & Self-Hosting`, canonical_ok: true, h1_count: 1, text_length: 1620, error: null },
+        { url: `https://${dom}/changelog/`, status: sid === 4 ? 404 : 200, ttfb_ms: s.ttfb_ms + 32, title: sid === 4 ? "" : `${s.name} Release Notes`, canonical_ok: sid !== 4, h1_count: sid === 4 ? 0 : 1, text_length: sid === 4 ? 0 : 1180, error: sid === 4 ? "HTTP 404" : null },
+      ];
+      const okCount = pages.filter((x) => x.status === 200).length;
+      return jsonResponse({
+        domain: dom,
+        sitemap_url: `https://${dom}/sitemap.xml`,
+        total_sitemap_urls: s.sitemap_urls || 24,
+        sampled_count: pages.length,
+        ok_count: okCount,
+        error_count: pages.length - okCount,
+        duplicate_titles: [],
+        missing_canonical_count: pages.filter((x) => x.status === 200 && !x.canonical_ok).length,
+        missing_h1_count: pages.filter((x) => x.status === 200 && x.h1_count === 0).length,
+        thin_pages_count: 0,
+        pages,
+      });
+    }
 
     return jsonResponse({ detail: "Demo endpoint not mocked" }, 404);
   };

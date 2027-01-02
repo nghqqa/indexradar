@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from pydantic import BaseModel, Field
 
-from auditor import audit_all_sites, audit_single_site, fetch_site_asset
+from auditor import audit_all_sites, audit_single_site, fetch_site_asset, sample_sitemap_pages
 from config import (
     ADMIN_PASSWORD,
     APP_NAME,
@@ -1066,6 +1066,15 @@ async def preview_site_asset(site_id: int, asset_type: str = Query(..., pattern=
     if not site:
         raise HTTPException(status_code=404, detail="站点不存在")
     return await fetch_site_asset(site["domain"], asset_type)
+
+
+@app.get("/api/sites/{site_id}/sample-audit", dependencies=[Depends(require_auth)])
+async def api_sample_sitemap_audit(site_id: int, limit: int = Query(10, ge=1, le=20)):
+    with get_seo_conn() as conn:
+        site = conn.execute("SELECT domain FROM managed_sites WHERE id = %s", (site_id,)).fetchone()
+    if not site:
+        raise HTTPException(status_code=404, detail="站点不存在")
+    return await sample_sitemap_pages(site["domain"], limit=limit)
 
 
 # ---------- 第二阶段：主动推送（IndexNow / 百度）与搜索/AI 可见度拨测 ----------
