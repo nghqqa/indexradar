@@ -111,7 +111,7 @@ POSTGRES_PASSWORD=your-strong-db-password
 SEED_SITES=example.com,docs.example.com
 ```
 
-Open `http://127.0.0.1:8790` (or reverse-proxy it behind HTTPS using [`deploy/nginx-indexradar.conf`](./deploy/nginx-indexradar.conf)) and sign in with `ADMIN_PASSWORD`. In **Sites & Settings**, you can also configure a **Feishu / DingTalk / Slack / Discord Webhook** to receive downtime/SSL alerts and a Monday 09:00 **Weekly Top 3 Actions** digest automatically.
+Open `http://127.0.0.1:8790` (or reverse-proxy it behind HTTPS using [`deploy/nginx-indexradar.conf`](./deploy/nginx-indexradar.conf)) and sign in with `ADMIN_PASSWORD`. In **Sites & Settings**, you can also configure a **WeCom / Feishu / DingTalk / Slack / Discord Webhook** to receive downtime/SSL alerts and a Monday 09:00 **Weekly Top 3 Actions** digest automatically.
 
 > **Tip for users in mainland China**: Pass `PIP_INDEX_URL=https://mirrors.cloud.tencent.com/pypi/simple` in `.env` to accelerate Docker image builds.
 >
@@ -166,7 +166,7 @@ claude mcp add indexradar -s user -- python3 /absolute/path/to/indexradar/mcp_se
 claude mcp add indexradar -s user -- python C:/path/to/indexradar/mcp_server.py           # Windows
 ```
 
-For Docker / Glama hosting, use the standalone non-root **`Dockerfile.mcp`** (the root `Dockerfile` is reserved for the Web Dashboard). Exposes 6 strictly read-only tools: `seo_geo_audit`, `seo_geo_compare`, `seo_inspect_asset`, `seo_crawl_sitemap_sample`, `seo_audit_local_repo`, and `seo_bot_log_summary`. See [`docs/mcp.md`](./docs/mcp.md) for JSON configs, Docker `-v` mounts, Clash/Mihomo Fake-IP setup, and example prompts.
+For Docker / Glama hosting, use the standalone non-root **`Dockerfile.mcp`** (the root `Dockerfile` is reserved for the Web Dashboard). Exposes 7 strictly read-only tools: `seo_geo_audit`, `seo_geo_compare`, `seo_inspect_asset`, `seo_crawl_sitemap_sample`, `seo_audit_local_repo`, `seo_generate_fix_plan`, and `seo_bot_log_summary`. See [`docs/mcp.md`](./docs/mcp.md) for JSON configs, Docker `-v` mounts, Clash/Mihomo Fake-IP setup, and example prompts.
 
 ### GitHub Actions PR Quality Gate (Drop-In CI)
 
@@ -181,7 +181,7 @@ uvx --from indexradar-mcp indexradar-audit https://example.com --sample-pages 10
 
 IndexRadar is officially listed and verified on [Glama MCP Servers](https://glama.ai/mcp/servers/nghqqa/indexradar). Before installing locally, you can:
 
-- browse all 5 read-only SEO/GEO tools and inspect its quality score
+- browse all 7 read-only SEO/GEO tools and inspect its quality score
 - test the server online using [MCP Inspector](https://glama.ai/mcp/inspector)
 
 <a href="https://glama.ai/mcp/servers/nghqqa/indexradar"><img width="380" height="200" src="https://glama.ai/mcp/servers/nghqqa/indexradar/badges/card.svg" alt="IndexRadar MCP server" /></a>

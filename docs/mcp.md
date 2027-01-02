@@ -92,7 +92,7 @@ docker build -f Dockerfile.mcp -t indexradar-mcp .
 docker run --rm -i indexradar-mcp
 ```
 
-In `mcpServers` JSON (3 live web tools work out of the box):
+In `mcpServers` JSON (4 live web tools work out of the box):
 
 ```json
 {
@@ -105,7 +105,7 @@ In `mcpServers` JSON (3 live web tools work out of the box):
 }
 ```
 
-> **Using local tools (`seo_audit_local_repo` / `seo_bot_log_summary`) inside Docker**: A container cannot see host files unless you mount them read-only with `-v`. For example:
+> **Using local tools (`seo_audit_local_repo` / `seo_generate_fix_plan` / `seo_bot_log_summary`) inside Docker**: A container cannot see host files unless you mount them read-only with `-v`. For example:
 >
 > ```json
 > {
@@ -133,22 +133,27 @@ Paste this directly into Claude Code, Cursor, Codex, or Antigravity:
 
 > *"Install the IndexRadar MCP server (`https://github.com/nghqqa/indexradar`) for my MCP client. Prefer `uvx indexradar-mcp` if `uvx` is available, otherwise clone the repo and wire `mcp_server.py` with Python 3.10+. Verify with `--version` and run a quick `seo_geo_audit` on `https://example.com`."*
 
-### Available Tools (5 Read-Only Tools)
+### Available Tools (7 Read-Only Tools)
 
 | Tool | Description | Key Parameters |
 | :--- | :--- | :--- |
 | `seo_geo_audit` | Run the 14-point SEO (50) + GEO (50) = 100 live audit on any `http(s)://` URL with P0/P1/P2 fixes. Subpaths (e.g. `/zh/`) are preserved for HTML & `Accept: text/markdown` checks; site-wide assets (`/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt`) are fetched from the origin root. | `url` *(required)*, `region_focus` (`global`\|`cn`), `timeout` (`2..30`), `format` (`markdown`\|`json`) |
 | `seo_geo_compare` | Concurrently benchmark 2–5 distinct websites side-by-side (scores, TTFB, SSR text length, sitemap size, AI crawler readiness, top P0/P1 gaps). Deduplicates normalized URLs and isolates per-site errors. | `urls` *(required, 2–5 URLs)*, `region_focus`, `timeout` |
 | `seo_inspect_asset` | Fetch and analyze a specific asset: `robots.txt` (AI bot allow/block & Sitemap directive check), `sitemap.xml` (URL count & samples), `llms.txt`, `llms-full.txt` (always from origin root), or `markdown` (probes `Accept: text/markdown` on the exact URL path passed). | `url` *(required)*, `asset` *(required)*, `timeout`, `max_chars` (`500..12000`) |
+| `seo_crawl_sitemap_sample` | Fetch `/sitemap.xml` (with `/sitemap-index.xml` fallback) and concurrently sample 1–20 inner HTML pages to catch 4xx/5xx dead links, duplicate titles/descriptions, missing/off-domain canonicals, missing H1s, and thin SSR content (<250 chars). | `url` *(required)*, `sample_pages` (`1..20`), `timeout`, `format` (`markdown`\|`json`) |
 | `seo_audit_local_repo` | Run an offline 14-point SEO & GEO audit on a local frontend/static repo or build directory (locks onto the primary `index.html` directory across root, `dist/`, `build/`, `out/`, `.output/public/`, `public/`, `static/`, `website/`, `docs/`, then resolves assets from the same directory with fallback to `public/` and root). Clearly labels offline-simulated checks (`HTTPS/SSL`, `TTFB`) and skipped checks (`Accept: text/markdown`). | `path` *(required)*, `domain` *(default: `example.com`)*, `region_focus` |
+| `seo_generate_fix_plan` | Read-only framework-aware fix plan generator: auto-detects Next.js (App/Pages Router), Astro, Nuxt, Vite/SPA, FastAPI, or Static HTML/Nginx and outputs prioritized P0/P1/P2 copy-pasteable `robots.txt`, `llms.txt`, `sitemap.xml`, `<head>` / JSON-LD, SSR, and Markdown negotiation snippets tailored to exact project paths without editing any files. | `path` *(required)*, `domain` *(default: `example.com`)*, `site_name`, `region_focus` |
 | `seo_bot_log_summary` | Parse a local Nginx access log (IndexRadar TSV or standard Combined format) to summarize AI bots vs. search bots, 2xx/3xx/4xx/5xx health, top paths, and top crawler errors. | `log_path` *(required)*, `top_n` (`1..50`), `max_bytes` (`64 KiB..20 MiB`) |
+
+> **Bonus CLI Entry Point (`indexradar-audit`)**: Installing `indexradar-mcp` also exposes `indexradar-audit` for GitHub Actions CI quality gates (`uvx --from indexradar-mcp indexradar-audit https://example.com --sample-pages 10 --min-score 85 --fail-on-sample-errors`).
 
 ### Example Prompts
 
 - *"Audit `https://example.com` with IndexRadar MCP and list the top P0/P1 SEO and GEO fixes."*
 - *"Compare `https://mysite.com` against `https://competitor1.com` and `https://competitor2.com` for AI search readiness."*
+- *"Sample 10 inner pages from `https://example.com/sitemap.xml` to check for broken links, duplicate titles, and thin SSR pages."*
 - *"Inspect `robots.txt` and `llms.txt` on `https://example.com` to see if OAI-SearchBot or ClaudeBot is blocked."*
-- *"Run an offline SEO & GEO audit on `./dist` for domain `docs.example.com` before I deploy."*
+- *"Generate a framework-aware SEO & GEO fix plan for my local Next.js repo at `./` for domain `docs.example.com`."*
 - *"Summarize AI crawler traffic and 4xx/5xx errors in `/var/log/nginx/indexradar.access.log`."*
 
 ### Troubleshooting
@@ -248,7 +253,7 @@ docker build -f Dockerfile.mcp -t indexradar-mcp .
 docker run --rm -i indexradar-mcp
 ```
 
-在 `mcpServers` JSON 中通过 Docker 启动（3 个在线审计工具开箱即用）：
+在 `mcpServers` JSON 中通过 Docker 启动（4 个在线审计工具开箱即用）：
 
 ```json
 {
@@ -261,7 +266,7 @@ docker run --rm -i indexradar-mcp
 }
 ```
 
-> **在 Docker 模式下使用本地工具（`seo_audit_local_repo` / `seo_bot_log_summary`）**：容器默认看不到宿主机文件，需要通过 `-v` 以只读模式挂载目录，例如：
+> **在 Docker 模式下使用本地工具（`seo_audit_local_repo` / `seo_generate_fix_plan` / `seo_bot_log_summary`）**：容器默认看不到宿主机文件，需要通过 `-v` 以只读模式挂载目录，例如：
 >
 > ```json
 > {
@@ -289,22 +294,27 @@ docker run --rm -i indexradar-mcp
 
 > 「帮我把 IndexRadar MCP Server（`https://github.com/nghqqa/indexradar`）接入当前客户端：如果本机有 `uvx`，直接配置 `uvx indexradar-mcp`；否则克隆仓库并用 Python 3.10+ 接入 `mcp_server.py`。配置完成后验证 `--version`，并对 `https://example.com` 跑一次 `seo_geo_audit` 确认可用。」
 
-### 工具清单（5 个只读工具）
+### 工具清单（7 个只读工具）
 
 | 工具名 | 功能说明 | 核心参数 |
 | :--- | :--- | :--- |
 | `seo_geo_audit` | 对任意公网 `http(s)://` 网址执行 14 项 SEO（50）+ GEO（50）= 100 分体检，输出 Markdown 报告或 JSON 及 P0/P1/P2 修复建议。传入子路径（如 `/zh/`）时保留路径用于抓取 HTML 与 `Accept: text/markdown` 探测，站点级资产（`/robots.txt`、`/sitemap.xml`、`/llms.txt`、`/llms-full.txt`）仍从根路径拉取。 | `url` *(必填)*、`region_focus`（`global`\|`cn`）、`timeout`（`2..30`）、`format`（`markdown`\|`json`） |
 | `seo_geo_compare` | 并发横向对比 2–5 个不重复网站（自有站 vs 竞品/标杆站）的综合得分、TTFB、SSR 文本厚度、Sitemap 规模、AI 爬虫放行情况与核心差距；自动归一化去重，单站异常不拖垮整体对比。 | `urls` *(必填，2–5 个 URL)*、`region_focus`、`timeout` |
 | `seo_inspect_asset` | 拉取并结构化解析指定 SEO/GEO 资产：`robots.txt`（附 AI 爬虫拦截与 Sitemap 指令分析）、`sitemap.xml`（URL 总数与样例）、`llms.txt`、`llms-full.txt`（均从根路径拉取）或 `markdown`（按传入的完整 URL 路径探测 `Accept: text/markdown` 协商）。 | `url` *(必填)*、`asset` *(必填)*、`timeout`、`max_chars`（`500..12000`） |
+| `seo_crawl_sitemap_sample` | 抓取目标站 `/sitemap.xml`（自动回退 `/sitemap-index.xml`）并并发抽检 1–20 个内页，自动排查 4xx/5xx 死链、重复 Title/Description、缺失或跨站 Canonical、缺失 H1 与薄内容页（<250 字符）。 | `url` *(必填)*、`sample_pages`（`1..20`）、`timeout`、`format`（`markdown`\|`json`） |
 | `seo_audit_local_repo` | 纯离线只读审计本地前端/静态项目目录（优先锁定包含 `index.html` 的主目录，覆盖根目录、`dist/`、`build/`、`out/`、`.output/public/`、`public/`、`static/`、`website/`、`docs/`，再优先从同目录查找站点资产并回退 `public/` 与根目录）；报告头部显式标注离线模拟/跳过项（`HTTPS/SSL`、`TTFB`、`Accept: text/markdown`）。 | `path` *(必填)*、`domain`（默认 `example.com`）、`region_focus` |
+| `seo_generate_fix_plan` | 只读框架感知修复方案生成器：自动识别 Next.js（App/Pages Router）、Astro、Nuxt、Vite/SPA、FastAPI 或静态 HTML/Nginx，按 P0/P1/P2 输出对应路径的可直接复制 `robots.txt`、`llms.txt`、`sitemap.xml`、`<head>`/JSON-LD、SSR 与 Markdown 协商配置补丁，不自动修改任何文件。 | `path` *(必填)*、`domain`（默认 `example.com`）、`site_name`、`region_focus` |
 | `seo_bot_log_summary` | 只读解析本地 Nginx 访问日志（兼容 IndexRadar TSV 与标准 Combined 格式），统计 30+ AI/搜索爬虫抓取量、2xx/3xx/4xx/5xx 健康度与 Top 异常路径。 | `log_path` *(必填)*、`top_n`（`1..50`）、`max_bytes`（`64 KiB..20 MiB`） |
+
+> **附带 CLI 门禁入口（`indexradar-audit`）**：安装 `indexradar-mcp` 同时提供 `indexradar-audit` 命令，可用于 GitHub Actions PR 质量门禁（`uvx --from indexradar-mcp indexradar-audit https://example.com --sample-pages 10 --min-score 85 --fail-on-sample-errors`）。
 
 ### 常用对话示例
 
 - 「用 IndexRadar MCP 给 `https://example.com` 做一次 SEO 和 GEO 体检，按 P0/P1 列出最值得修的问题。」
 - 「横向对比一下 `https://mysite.com` 和两个竞品站的 AI 搜索就绪度和 TTFB。」
+- 「帮我从 `https://example.com/sitemap.xml` 抽检 10 个内页，看有没有 4xx 死链、重复标题或薄内容页。」
 - 「帮我查一下 `https://example.com` 的 `robots.txt` 和 `llms.txt`，看看有没有误拦 GPTBot 或 ClaudeBot。」
-- 「发版前先离线审计一下我本地的 `./dist` 目录，域名按 `docs.example.com` 算。」
+- 「扫描我本地的 Next.js 项目目录 `./`，按域名 `docs.example.com` 生成一份 P0/P1/P2 SEO 与 GEO 修复方案。」
 - 「分析一下这份 Nginx 日志 `/var/log/nginx/indexradar.access.log`，重点看 AI 爬虫抓取情况和 4xx/5xx 报错。」
 
 ### 常见问题排查（Troubleshooting）

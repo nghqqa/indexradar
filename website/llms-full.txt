@@ -111,11 +111,14 @@ IndexRadar also works **without Docker or PostgreSQL** directly inside MCP-compa
   ```
 - **Local clone (Python 3.10+ stdlib only)**: `python3 /path/to/indexradar/mcp_server.py` (macOS/Linux) or `python C:/path/to/indexradar/mcp_server.py` (Windows).
 - **Containerized MCP / Glama**: dedicated non-root `Dockerfile.mcp` (`docker build -f Dockerfile.mcp -t indexradar-mcp .`).
-- **5 strictly read-only MCP tools** (`2025-06-18` / `2025-03-26` / `2024-11-05` stdio JSON-RPC 2.0):
+- **7 strictly read-only MCP tools** (`2025-06-18` / `2025-03-26` / `2024-11-05` stdio JSON-RPC 2.0):
   1. `seo_geo_audit`: Live 14-point SEO (50) + GEO (50) = 100 audit (Markdown or JSON, subpath-aware).
   2. `seo_geo_compare`: Concurrent side-by-side benchmark across 2–5 distinct sites.
   3. `seo_inspect_asset`: Inspect `robots.txt` (AI bot policy & sitemap directive), `sitemap.xml`, `llms.txt`, `llms-full.txt`, or `Accept: text/markdown` negotiation.
-  4. `seo_audit_local_repo`: Offline pre-deploy audit of local static/SSR web repositories.
-  5. `seo_bot_log_summary`: Memory-bounded parser for local Nginx logs (IndexRadar TSV or Combined format) summarizing 30+ AI/search crawlers and 4xx/5xx error paths.
+  4. `seo_crawl_sitemap_sample`: Concurrently sample 1–20 inner URLs from `/sitemap.xml` for 4xx/5xx dead links, duplicate titles/descriptions, missing canonicals/H1s, and thin SSR content.
+  5. `seo_audit_local_repo`: Offline pre-deploy audit of local static/SSR web repositories.
+  6. `seo_generate_fix_plan`: Read-only framework-aware fix plan generator (Next.js, Astro, Nuxt, Vite/SPA, FastAPI, Static HTML/Nginx) outputting prioritized P0/P1/P2 copy-paste config & code patches.
+  7. `seo_bot_log_summary`: Memory-bounded parser for local Nginx logs (IndexRadar TSV or Combined format) summarizing 30+ AI/search crawlers and 4xx/5xx error paths.
+- **CI Quality Gate & Webhook Digests**: Ships `indexradar-audit` CLI + drop-in `deploy/github-action-seo-gate.yml` PR quality gate, plus Weekly Top 3 Actions and multi-platform Webhook alerts/digests (WeCom, Feishu/Lark, DingTalk, Slack, Discord).
 - **Security**: Strictly read-only, never reads environment secrets, enforces `http(s)://` only, same-site redirect limits, 2 MiB response caps, strict TLS verification, and SSRF blocking for private/loopback/link-local/cloud-metadata IPs (with narrow `INDEXRADAR_ALLOW_FAKE_IP=1` opt-in for local TUN Fake-IP proxies on `198.18.0.0/15`).
 - **Bundled Agent Skill**: `skills/indexradar-seo-geo-audit/SKILL.md` provides the full 14-point rubric and copy-paste fix templates (`robots.txt`, `llms.txt`, `llms-full.txt`, JSON-LD, IndexNow, Nginx TSV).

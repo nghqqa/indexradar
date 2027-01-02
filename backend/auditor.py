@@ -59,16 +59,28 @@ def _collect_audit_alerts(results: list[dict[str, Any]]) -> list[dict[str, Any]]
     return alerts
 
 
+def _truncate_utf8_bytes(text: str, max_bytes: int) -> str:
+    encoded = text.encode("utf-8")
+    if len(encoded) <= max_bytes:
+        return text
+    suffix = "\n... (truncated)"
+    budget = max(0, max_bytes - len(suffix.encode("utf-8")))
+    cut = encoded[:budget].decode("utf-8", errors="ignore").rstrip()
+    return cut + suffix
+
+
 def build_webhook_payload(
     webhook_url: str,
     title: str,
     summary: str,
     extras: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Format webhook JSON payload for Feishu/Lark, DingTalk, Slack, Discord, and generic endpoints."""
+    """Format webhook JSON payload for Feishu/Lark, WeCom, DingTalk, Slack, Discord, and generic endpoints."""
     host = (urlparse(webhook_url).hostname or "").lower()
     if "feishu.cn" in host or "larksuite.com" in host:
         return {"msg_type": "text", "content": {"text": summary}}
+    if "qyapi.weixin.qq.com" in host or "work.weixin.qq.com" in host:
+        return {"msgtype": "text", "text": {"content": _truncate_utf8_bytes(summary, 2000)}}
     if "dingtalk.com" in host:
         return {"msgtype": "text", "text": {"content": summary}}
     payload: dict[str, Any] = {
@@ -80,6 +92,33 @@ def build_webhook_payload(
     if extras:
         payload.update(extras)
     return payload
+
+
+def evaluate_webhook_response(status_code: int, body_text: str) -> tuple[bool, str]:
+    """Validate both HTTP status and Feishu/WeCom/DingTalk JSON error codes."""
+    if not (200 <= status_code < 300):
+        detail = (body_text or "").strip()[:160]
+        return False, f"HTTP {status_code}: {detail}" if detail else f"HTTP {status_code}"
+    raw = (body_text or "").strip()
+    if raw.startswith("{"):
+        try:
+            data = json.loads(raw)
+        except Exception:
+            data = None
+        if isinstance(data, dict):
+            errcode = data.get("errcode")
+            if isinstance(errcode, int) and errcode != 0:
+                errmsg = str(data.get("errmsg") or "unknown error")[:120]
+                return False, f"HTTP {status_code} errcode={errcode}: {errmsg}"
+            code = data.get("code")
+            if isinstance(code, int) and code != 0:
+                msg = str(data.get("msg") or data.get("message") or "unknown error")[:120]
+                return False, f"HTTP {status_code} code={code}: {msg}"
+            status_val = data.get("StatusCode")
+            if isinstance(status_val, int) and status_val != 0:
+                msg = str(data.get("StatusMessage") or "unknown error")[:120]
+                return False, f"HTTP {status_code} StatusCode={status_val}: {msg}"
+    return True, f"HTTP {status_code}"
 
 
 def get_effective_webhook_url() -> str:
@@ -112,12 +151,13 @@ async def _notify_audit_alerts(results: list[dict[str, Any]]) -> int:
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(10.0)) as client:
             resp = await client.post(webhook_url, json=payload)
-            if 200 <= resp.status_code < 300:
+            ok, msg = evaluate_webhook_response(resp.status_code, resp.text)
+            if ok:
                 for a in due:
                     _last_alert_sent[a["key"]] = now
                 logger.info("Sent alert webhook for %d issue(s)", len(due))
                 return len(due)
-            logger.warning("Alert webhook returned HTTP %s", resp.status_code)
+            logger.warning("Alert webhook rejected: %s", msg)
     except Exception as exc:
         logger.warning("Alert webhook failed: %s", exc)
     return 0

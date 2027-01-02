@@ -169,6 +169,7 @@ class TestIndexRadarMcpProtocol(unittest.TestCase):
                 "seo_inspect_asset",
                 "seo_crawl_sitemap_sample",
                 "seo_audit_local_repo",
+                "seo_generate_fix_plan",
                 "seo_bot_log_summary",
             ],
         )
@@ -554,6 +555,34 @@ class TestIndexRadarMcpTools(unittest.TestCase):
         raw = mcp_server.dispatch("seo_crawl_sitemap_sample", {"url": "https://example.com", "format": "json"})
         parsed = json.loads(raw)
         self.assertEqual(parsed["sampled_count"], 2)
+
+    def test_seo_generate_fix_plan_static_and_nextjs_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # 1) Minimal static HTML missing robots, sitemap, llms, canonical, JSON-LD
+            (root / "index.html").write_text("<html><head><title>Acme</title></head><body><p>Hello</p></body></html>", encoding="utf-8")
+            plan = mcp_server.dispatch("seo_generate_fix_plan", {"path": str(root), "domain": "acme.dev"})
+            self.assertIn("Static HTML / Nginx", plan)
+            self.assertIn("OAI-SearchBot", plan)
+            self.assertIn("https://acme.dev/sitemap.xml", plan)
+            self.assertIn("llms.txt", plan)
+            self.assertIn("application/ld+json", plan)
+            self.assertIn("Read-only plan", plan)
+
+        with tempfile.TemporaryDirectory() as tmp_next:
+            nroot = Path(tmp_next)
+            # 2) Next.js App Router source repo without built index.html
+            (nroot / "package.json").write_text(json.dumps({"dependencies": {"next": "15.0.0"}}), encoding="utf-8")
+            (nroot / "app").mkdir()
+            plan_next = mcp_server.dispatch(
+                "seo_generate_fix_plan",
+                {"path": str(nroot), "domain": "nextdemo.io", "site_name": "NextDemo"},
+            )
+            self.assertIn("Next.js (App Router)", plan_next)
+            self.assertIn("public/robots.txt", plan_next)
+            self.assertIn("app/layout.tsx", plan_next)
+            self.assertIn("app/sitemap.ts", plan_next)
+            self.assertIn("# NextDemo", plan_next)
 
 
 if __name__ == "__main__":

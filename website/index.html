@@ -37,7 +37,7 @@
         "name": "IndexRadar",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Linux, Docker, macOS, Windows",
-        "softwareVersion": "1.0.0",
+        "softwareVersion": "1.1.0",
         "license": "https://opensource.org/licenses/MIT",
         "url": "https://radar.nghqqa.cn/",
         "codeRepository": "https://github.com/nghqqa/indexradar",
@@ -55,7 +55,7 @@
           "Built-in GSC Bridge Script for servers in regions that cannot directly reach googleapis.com",
           "Scheduled IndexNow & Baidu Push API with cursor-based daily quota rotation",
           "RAG-GEO citation visibility probing via Bing Web + OpenAI-compatible LLMs",
-          "Zero-dependency MCP Server (uvx / Python 3.10+ stdlib) with 5 read-only SEO/GEO & Nginx crawler tools and bundled AI Agent Skill"
+          "Zero-dependency MCP Server (uvx / Python 3.10+ stdlib) with 7 read-only SEO/GEO, sitemap sampler, framework fix-plan & Nginx crawler tools, GitHub Actions PR gate, and WeCom/Feishu/DingTalk/Slack weekly Top 3 digests"
         ]
       },
       {
@@ -104,7 +104,7 @@
             "name": "Can I use IndexRadar in Claude Code, Cursor, or Antigravity without deploying Docker?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. IndexRadar ships a zero-dependency MCP Server (5 read-only tools: seo_geo_audit, seo_geo_compare, seo_inspect_asset, seo_audit_local_repo, seo_bot_log_summary) runnable in one line via uvx indexradar-mcp, plus a standalone SKILL.md agent skill."
+              "text": "Yes. IndexRadar ships a zero-dependency MCP Server (7 read-only tools: seo_geo_audit, seo_geo_compare, seo_inspect_asset, seo_crawl_sitemap_sample, seo_audit_local_repo, seo_generate_fix_plan, seo_bot_log_summary) runnable in one line via uvx indexradar-mcp, plus the indexradar-audit CI PR gate and standalone SKILL.md agent skill."
             }
           },
           {
@@ -415,8 +415,8 @@ claude mcp add indexradar -s user -- uvx indexradar-mcp</code></pre>
             <div class="step-row">
               <span class="step-dot">M</span>
               <div>
-                <h3>5 Read-Only MCP Tools &amp; Bundled Agent Skill</h3>
-                <p>Audit live URLs (<code>seo_geo_audit</code>), compare 2–5 competitors (<code>seo_geo_compare</code>), inspect <code>robots.txt</code>/<code>llms.txt</code> (<code>seo_inspect_asset</code>), audit local repos offline (<code>seo_audit_local_repo</code>), or summarize Nginx bot logs (<code>seo_bot_log_summary</code>). <a href="https://github.com/nghqqa/indexradar/blob/main/docs/mcp.md" target="_blank" rel="noopener">Read MCP &amp; Docker guide &rsaquo;</a></p>
+                <h3>7 Read-Only MCP Tools, PR Gate &amp; Agent Skill</h3>
+                <p>Audit live URLs (<code>seo_geo_audit</code>), compare 2–5 competitors (<code>seo_geo_compare</code>), sample inner sitemap pages (<code>seo_crawl_sitemap_sample</code>), inspect assets (<code>seo_inspect_asset</code>), audit repos offline (<code>seo_audit_local_repo</code>), generate framework-aware fix plans (<code>seo_generate_fix_plan</code>), or summarize Nginx bot logs (<code>seo_bot_log_summary</code>). <a href="https://github.com/nghqqa/indexradar/blob/main/docs/mcp.md" target="_blank" rel="noopener">Read MCP &amp; CI guide &rsaquo;</a></p>
               </div>
             </div>
           </div>
@@ -475,7 +475,7 @@ claude mcp add indexradar -s user -- uvx indexradar-mcp</code></pre>
           </details>
           <details class="faq-item">
             <summary>Can I use IndexRadar inside Claude Code, Cursor, or Antigravity without deploying Docker?</summary>
-            <p>Yes. Run the bundled zero-dependency MCP Server in one line via <code>uvx indexradar-mcp</code> (or use <code>Dockerfile.mcp</code> / local <code>mcp_server.py</code>). It exposes 5 read-only SEO/GEO and Nginx bot log tools with SSRF protection, plus a standalone <code>SKILL.md</code> agent skill with ready-to-paste fix templates.</p>
+            <p>Yes. Run the bundled zero-dependency MCP Server in one line via <code>uvx indexradar-mcp</code> (or use <code>Dockerfile.mcp</code> / local <code>mcp_server.py</code>). It exposes 7 read-only SEO/GEO, sitemap sampler, framework fix-plan, and Nginx bot log tools with SSRF protection, plus the <code>indexradar-audit</code> GitHub Actions PR gate and standalone <code>SKILL.md</code> agent skill.</p>
           </details>
           <details class="faq-item">
             <summary>Do I need Umami installed before deploying IndexRadar?</summary>

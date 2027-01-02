@@ -26,6 +26,7 @@ from auditor import (
     audit_all_sites,
     audit_single_site,
     build_webhook_payload,
+    evaluate_webhook_response,
     fetch_site_asset,
     get_effective_webhook_url,
     sample_sitemap_pages,
@@ -319,8 +320,7 @@ async def _send_weekly_digest(force: bool = False) -> dict[str, Any]:
         async with httpx.AsyncClient(timeout=httpx.Timeout(12.0)) as client:
             resp = await client.post(webhook_url, json=payload)
             status_code = resp.status_code
-            ok = 200 <= resp.status_code < 300
-            msg = f"HTTP {resp.status_code}" if ok else f"HTTP {resp.status_code}: {resp.text[:160]}"
+            ok, msg = evaluate_webhook_response(resp.status_code, resp.text)
     except Exception as exc:
         msg = str(exc)[:160]
 

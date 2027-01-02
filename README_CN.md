@@ -86,7 +86,7 @@ SEED_SITES=example.com,docs.example.com
 PIP_INDEX_URL=https://mirrors.cloud.tencent.com/pypi/simple
 ```
 
-访问 `http://127.0.0.1:8790`（生产环境建议参考 [`deploy/nginx-indexradar.conf`](./deploy/nginx-indexradar.conf) 配置 HTTPS 反代并加上 `X-Robots-Tag: noindex, nofollow`）。在后台「**站点与设置**」页面可直接配置 **飞书 / 钉钉 / Slack / Discord Webhook**，开启宕机/SSL 告警与每周一 09:00 **Weekly Top 3 优先行动周报**自动推送。
+访问 `http://127.0.0.1:8790`（生产环境建议参考 [`deploy/nginx-indexradar.conf`](./deploy/nginx-indexradar.conf) 配置 HTTPS 反代并加上 `X-Robots-Tag: noindex, nofollow`）。在后台「**站点与设置**」页面可直接配置 **企业微信 / 飞书 / 钉钉 / Slack / Discord Webhook**，开启宕机/SSL 告警与每周一 09:00 **Weekly Top 3 优先行动周报**自动推送。
 
 > **已有 Umami 的服务器**：可使用 [`docker-compose.with-umami.yml`](./docker-compose.with-umami.yml) 复用现有 PostgreSQL 实例，无需多起一个数据库容器。
 
@@ -136,7 +136,7 @@ claude mcp add indexradar -s user -- python3 /你的路径/indexradar/mcp_server
 claude mcp add indexradar -s user -- python E:/indexradar/mcp_server.py           # Windows
 ```
 
-Docker / Glama 容器化部署请使用独立的非 root **`Dockerfile.mcp`**（根目录 `Dockerfile` 仍用于 Web Dashboard）。内置 6 个纯只读工具：`seo_geo_audit`（14 项 SEO+GEO 实时体检）、`seo_geo_compare`（2–5 站并发横向对比）、`seo_inspect_asset`（透视 `robots.txt`/`sitemap.xml`/`llms.txt`/Markdown 协商）、`seo_crawl_sitemap_sample`（Sitemap 内页并发抽检 4xx/重复标题/Canonical/薄内容）、`seo_audit_local_repo`（本地项目离线体检）与 `seo_bot_log_summary`（Nginx AI 爬虫日志统计）。
+Docker / Glama 容器化部署请使用独立的非 root **`Dockerfile.mcp`**（根目录 `Dockerfile` 仍用于 Web Dashboard）。内置 7 个纯只读工具：`seo_geo_audit`（14 项 SEO+GEO 实时体检）、`seo_geo_compare`（2–5 站并发横向对比）、`seo_inspect_asset`（透视 `robots.txt`/`sitemap.xml`/`llms.txt`/Markdown 协商）、`seo_crawl_sitemap_sample`（Sitemap 内页并发抽检 4xx/重复标题/Canonical/薄内容）、`seo_audit_local_repo`（本地项目离线体检）、`seo_generate_fix_plan`（按框架自动生成 P0/P1/P2 修复配置补丁）与 `seo_bot_log_summary`（Nginx AI 爬虫日志统计）。
 
 ### GitHub Actions PR 质量门禁（开箱即用 CI）
 
@@ -151,7 +151,7 @@ uvx --from indexradar-mcp indexradar-audit https://example.com --sample-pages 10
 
 IndexRadar 已正式通过官方认证并上线 [Glama MCP 目录](https://glama.ai/mcp/servers/nghqqa/indexradar)。在本地安装前，你可以直接：
 
-- 浏览全部 5 个纯只读 SEO/GEO 工具定义与质量评分
+- 浏览全部 7 个纯只读 SEO/GEO 工具定义与质量评分
 - 通过 [MCP Inspector](https://glama.ai/mcp/inspector) 在线测试服务端响应
 
 <a href="https://glama.ai/mcp/servers/nghqqa/indexradar"><img width="380" height="200" src="https://glama.ai/mcp/servers/nghqqa/indexradar/badges/card.svg" alt="IndexRadar MCP server" /></a>

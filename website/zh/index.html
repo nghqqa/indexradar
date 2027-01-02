@@ -38,7 +38,7 @@
         "name": "IndexRadar（收录雷达）",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Linux, Docker, macOS, Windows",
-        "softwareVersion": "1.0.0",
+        "softwareVersion": "1.1.0",
         "license": "https://opensource.org/licenses/MIT",
         "url": "https://radar.nghqqa.cn/zh/",
         "codeRepository": "https://github.com/nghqqa/indexradar",
@@ -89,7 +89,7 @@
             "name": "不想部署 Docker，能直接在 Claude Code / Cursor / Antigravity 里用吗？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "可以。IndexRadar 内置零依赖 MCP Server（5 个只读工具：seo_geo_audit、seo_geo_compare、seo_inspect_asset、seo_audit_local_repo、seo_bot_log_summary），支持通过 uvx indexradar-mcp 免克隆一行接入，同时提供配套 SKILL.md。"
+              "text": "可以。IndexRadar 内置零依赖 MCP Server（7 个只读工具：seo_geo_audit、seo_geo_compare、seo_inspect_asset、seo_crawl_sitemap_sample、seo_audit_local_repo、seo_generate_fix_plan、seo_bot_log_summary），支持通过 uvx indexradar-mcp 免克隆一行接入，同时提供 indexradar-audit PR 门禁与配套 SKILL.md。"
             }
           },
           {
@@ -395,8 +395,8 @@ claude mcp add indexradar -s user -- uvx indexradar-mcp</code></pre>
             <div class="step-row">
               <span class="step-dot">M</span>
               <div>
-                <h3>5 个只读 MCP 工具 + 配套 Agent Skill</h3>
-                <p>直接在 AI 客户端执行 14 项实时体检（<code>seo_geo_audit</code>）、2–5 站并发对比（<code>seo_geo_compare</code>）、资产透视（<code>seo_inspect_asset</code>）、本地离线自检（<code>seo_audit_local_repo</code>）与 Nginx 爬虫日志分析（<code>seo_bot_log_summary</code>）。<a href="https://github.com/nghqqa/indexradar/blob/main/docs/mcp.md#%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87" target="_blank" rel="noopener">查看完整 MCP 接入与排障指南 &rsaquo;</a></p>
+                <h3>7 个只读 MCP 工具 + CI PR 门禁 + Agent Skill</h3>
+                <p>直接在 AI 客户端执行 14 项实时体检（<code>seo_geo_audit</code>）、2–5 站并发对比（<code>seo_geo_compare</code>）、Sitemap 内页抽检（<code>seo_crawl_sitemap_sample</code>）、资产透视（<code>seo_inspect_asset</code>）、本地离线自检（<code>seo_audit_local_repo</code>）、框架修复方案生成（<code>seo_generate_fix_plan</code>）与 Nginx 爬虫日志分析（<code>seo_bot_log_summary</code>）。<a href="https://github.com/nghqqa/indexradar/blob/main/docs/mcp.md#%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87" target="_blank" rel="noopener">查看完整 MCP 接入与排障指南 &rsaquo;</a></p>
               </div>
             </div>
           </div>
@@ -448,7 +448,7 @@ claude mcp add indexradar -s user -- uvx indexradar-mcp</code></pre>
           </details>
           <details class="faq-item">
             <summary>不想部署 Docker，能直接在 Claude Code / Cursor / Antigravity 里用吗？</summary>
-            <p>可以。IndexRadar 内置零第三方依赖的 MCP Server，支持通过 <code>uvx indexradar-mcp</code> 免克隆一行接入（也支持本地 <code>mcp_server.py</code> 与独立 <code>Dockerfile.mcp</code>），提供 5 个只读 SEO/GEO 与 Nginx 爬虫日志工具，并附带即用修复模板的 <code>SKILL.md</code>。</p>
+            <p>可以。IndexRadar 内置零第三方依赖的 MCP Server，支持通过 <code>uvx indexradar-mcp</code> 免克隆一行接入（也支持本地 <code>mcp_server.py</code> 与独立 <code>Dockerfile.mcp</code>），提供 7 个只读 SEO/GEO、内页抽检、框架修复方案与 Nginx 爬虫日志工具，并附带 <code>indexradar-audit</code> CI 门禁与 <code>SKILL.md</code>。</p>
           </details>
         </div>
       </div>

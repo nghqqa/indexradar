@@ -227,11 +227,28 @@ class TestCoreLogic(unittest.TestCase):
     def test_webhook_payload_formatting_and_weekly_digest_text(self):
         feishu = auditor.build_webhook_payload("https://open.feishu.cn/open-apis/bot/v2/hook/abc", "T", "hello")
         self.assertEqual(feishu, {"msg_type": "text", "content": {"text": "hello"}})
+        wecom = auditor.build_webhook_payload("https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc", "T", "hello")
+        self.assertEqual(wecom, {"msgtype": "text", "text": {"content": "hello"}})
+        long_zh = "企业微信周报内容" * 400
+        wecom_long = auditor.build_webhook_payload("https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc", "T", long_zh)
+        self.assertLessEqual(len(wecom_long["text"]["content"].encode("utf-8")), 2000)
+        self.assertTrue(wecom_long["text"]["content"].endswith("... (truncated)"))
         ding = auditor.build_webhook_payload("https://oapi.dingtalk.com/robot/send?access_token=xyz", "T", "hello")
         self.assertEqual(ding, {"msgtype": "text", "text": {"content": "hello"}})
         slack = auditor.build_webhook_payload("https://hooks.slack.com/services/a/b/c", "T", "hello", {"k": 1})
         self.assertEqual(slack["text"], "hello")
         self.assertEqual(slack["k"], 1)
+
+        self.assertEqual(auditor.evaluate_webhook_response(200, '{"errcode":0,"errmsg":"ok"}')[0], True)
+        self.assertEqual(auditor.evaluate_webhook_response(204, "")[0], True)
+        ok_wc, msg_wc = auditor.evaluate_webhook_response(200, '{"errcode":93000,"errmsg":"invalid webhook url"}')
+        self.assertFalse(ok_wc)
+        self.assertIn("errcode=93000", msg_wc)
+        ok_fs, msg_fs = auditor.evaluate_webhook_response(200, '{"code":19024,"msg":"Key Words Not Match"}')
+        self.assertFalse(ok_fs)
+        self.assertIn("code=19024", msg_fs)
+        ok_http, _ = auditor.evaluate_webhook_response(500, "internal error")
+        self.assertFalse(ok_http)
 
         masked = app_main._mask_webhook_url("https://open.feishu.cn/open-apis/bot/v2/hook/secret123456")
         self.assertNotIn("secret", masked)

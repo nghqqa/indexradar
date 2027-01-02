@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "indexradar-mcp"
-version = "1.0.0"
+version = "1.1.0"
 description = "Zero-dependency 14-point SEO & GEO (AI Search) audit & Nginx AI crawler log MCP server"
 readme = "docs/mcp.md"
 license = { file = "LICENSE" }

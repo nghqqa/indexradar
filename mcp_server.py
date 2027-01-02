@@ -4,12 +4,13 @@
 Zero third-party dependencies (Python 3.10+ standard library only).
 Implements newline-delimited JSON-RPC 2.0 over stdio (MCP protocol 2025-06-18).
 
-Tools (6 read-only tools):
+Tools (7 read-only tools):
     seo_geo_audit(url, ...)             Run live 14-point SEO (50) + GEO (50) = 100 audit on a URL
     seo_geo_compare(urls, ...)          Benchmark 2-5 websites side-by-side across SEO & GEO metrics
     seo_inspect_asset(url, asset)       Inspect robots.txt, sitemap.xml, llms.txt, llms-full.txt, or markdown negotiation
     seo_crawl_sitemap_sample(url, ...)  Sample and audit inner URLs from /sitemap.xml for 4xx/5xx, duplicate titles, canonical, H1, and thin content
     seo_audit_local_repo(path, ...)     Offline 14-point SEO & GEO audit on a local web repo or build directory
+    seo_generate_fix_plan(path, ...)    Detect local framework (Next.js/Astro/Nuxt/Vite/FastAPI/Static) and output tailored P0/P1/P2 SEO/GEO fix snippets
     seo_bot_log_summary(log_path)       Summarize AI & search crawler hits, status codes, and 4xx/5xx errors from Nginx logs
 
 Usage (any MCP client):
@@ -39,7 +40,7 @@ except ImportError:
     import audit_site  # noqa: E402
 
 SERVER_NAME = "indexradar"
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "1.1.0"
 SUPPORTED_PROTOCOLS: tuple[str, ...] = ("2025-06-18", "2025-03-26", "2024-11-05")
 PROTO = SUPPORTED_PROTOCOLS[0]
 MAX_TOOL_OUTPUT_CHARS = 32_000
@@ -60,7 +61,10 @@ SERVER_INSTRUCTIONS = (
     "from `/sitemap.xml` for 4xx/5xx broken pages, duplicate titles/descriptions, missing canonicals, missing H1s, and thin SSR content.\n"
     "5. Pre-deploy / offline audit: call `seo_audit_local_repo` on a local frontend/static project directory "
     "(HTML, Astro, Vite, Next.js, Docs) to audit without network access.\n"
-    "6. Crawler log radar: call `seo_bot_log_summary` on a local Nginx access log (standard Combined or IndexRadar TSV) "
+    "6. Framework-aware fix plan: call `seo_generate_fix_plan` on a local web repository to auto-detect its stack "
+    "(Next.js App/Pages Router, Astro, Nuxt, Vite/React/Vue, FastAPI, Static HTML/Nginx) and generate ready-to-apply "
+    "P0/P1/P2 SEO & GEO config/code snippets without modifying any files.\n"
+    "7. Crawler log radar: call `seo_bot_log_summary` on a local Nginx access log (standard Combined or IndexRadar TSV) "
     "to inspect AI bot vs. search bot volume, 2xx/3xx/4xx/5xx health, and top crawler error paths.\n\n"
     "Fallback & troubleshooting guidance:\n"
     "- If a live URL check fails due to a local TUN Fake-IP proxy (`198.18.0.0/15`, e.g., Clash/Mihomo/Surge), "
@@ -562,6 +566,385 @@ def t_seo_audit_local_repo(
     return "\n".join(header) + audit_site.format_markdown_report(result)
 
 
+def _detect_repo_framework(root: Path, primary_dir: Path | None) -> dict[str, str]:
+    """Detect common web frameworks from manifest/config files (read-only)."""
+    pkg_text = _read_local_text(root / "package.json")
+    deps: dict[str, Any] = {}
+    if pkg_text:
+        try:
+            pkg = json.loads(pkg_text)
+            if isinstance(pkg, dict):
+                for section in ("dependencies", "devDependencies"):
+                    sec = pkg.get(section)
+                    if isinstance(sec, dict):
+                        deps.update(sec)
+        except Exception:
+            pass
+
+    if "next" in deps or any((root / n).exists() for n in ("next.config.js", "next.config.mjs", "next.config.ts")):
+        has_app = (root / "app").is_dir() or (root / "src" / "app").is_dir()
+        app_dir = "src/app" if (root / "src" / "app").is_dir() else "app"
+        if has_app:
+            return {
+                "id": "nextjs-app",
+                "label": "Next.js (App Router)",
+                "static_dir": "public",
+                "head_target": f"{app_dir}/layout.tsx (Next.js Metadata API)",
+                "ssr_hint": "Keep core landing copy and semantic HTML in Server Components (avoid wrapping the whole page in `'use client'`).",
+            }
+        return {
+            "id": "nextjs-pages",
+            "label": "Next.js (Pages Router)",
+            "static_dir": "public",
+            "head_target": "pages/index.tsx (`next/head`) & pages/_document.tsx",
+            "ssr_hint": "Export `getStaticProps` or `getServerSideProps` so search & AI bots receive rendered HTML.",
+        }
+    if "astro" in deps or any((root / n).exists() for n in ("astro.config.mjs", "astro.config.ts", "astro.config.js")):
+        return {
+            "id": "astro",
+            "label": "Astro",
+            "static_dir": "public",
+            "head_target": "src/layouts/Layout.astro (`<head>`)",
+            "ssr_hint": "Render primary content in `.astro` components rather than client-only islands (`client:only`).",
+        }
+    if "nuxt" in deps or any((root / n).exists() for n in ("nuxt.config.ts", "nuxt.config.js")):
+        return {
+            "id": "nuxt",
+            "label": "Nuxt",
+            "static_dir": "public",
+            "head_target": "nuxt.config.ts (`app.head`) & `useSeoMeta()`",
+            "ssr_hint": "Keep `ssr: true` (or `nitro.prerender`) enabled for marketing and docs routes.",
+        }
+    if "vite" in deps or "react" in deps or "vue" in deps:
+        return {
+            "id": "vite-spa",
+            "label": "Vite / SPA (React/Vue)",
+            "static_dir": "public",
+            "head_target": "index.html (`<head>`)",
+            "ssr_hint": "Pure client-side SPAs often look empty to AI crawlers (<600 chars SSR). Add build-time prerendering (e.g., `vite-ssg` / `vite-plugin-prerender`) or static SEO landing pages.",
+        }
+    py_text = (_read_local_text(root / "pyproject.toml") or "") + "\n" + (_read_local_text(root / "requirements.txt") or "")
+    if "fastapi" in py_text.lower():
+        static_rel = "static" if (root / "static").is_dir() else ("public" if (root / "public").is_dir() else ".")
+        return {
+            "id": "fastapi",
+            "label": "FastAPI / Python Web",
+            "static_dir": static_rel,
+            "head_target": "HTML templates / `index.html`",
+            "ssr_hint": "Return server-rendered HTML or static landing pages directly via FastAPI / Nginx.",
+        }
+
+    rel_static = "."
+    if primary_dir is not None:
+        try:
+            rel_static = str(primary_dir.relative_to(root)).replace("\\", "/") or "."
+        except ValueError:
+            rel_static = "."
+    elif (root / "public").is_dir():
+        rel_static = "public"
+    elif (root / "website").is_dir():
+        rel_static = "website"
+    return {
+        "id": "static-nginx",
+        "label": "Static HTML / Nginx",
+        "static_dir": rel_static,
+        "head_target": (f"{rel_static}/index.html" if rel_static != "." else "index.html"),
+        "ssr_hint": "Ensure core copy, headings, and FAQ answers are rendered directly in static HTML.",
+    }
+
+
+def _join_rel(base_dir: str, filename: str) -> str:
+    return filename if base_dir in ("", ".") else f"{base_dir.rstrip('/')}/{filename}"
+
+
+def t_seo_generate_fix_plan(
+    path: str,
+    domain: str = "example.com",
+    site_name: str = "",
+    region_focus: str = "global",
+) -> str:
+    if not isinstance(path, str) or not path.strip():
+        raise ValueError("path is required and must point to a local directory.")
+    root = Path(path.strip()).expanduser().resolve()
+    if not root.exists() or not root.is_dir():
+        raise ValueError(f"Directory does not exist: {root}")
+
+    rf = _validate_region_focus(region_focus)
+    clean_domain = (domain or "example.com").strip().lower()
+    clean_domain = re.sub(r"^https?://", "", clean_domain).split("/", 1)[0] or "example.com"
+    base_url = f"https://{clean_domain}"
+
+    primary_dir: Path | None = None
+    assets: dict[str, tuple[Path | None, str | None]]
+    has_html = True
+    try:
+        primary_dir, assets = _locate_local_repo_assets(root)
+    except ValueError:
+        has_html = False
+        asset_dirs = _unique_dirs([root / "public", root / "static", root / "website", root])
+        sitemap_pair = _locate_in_dirs(asset_dirs, ("sitemap.xml", "sitemap-index.xml"))
+        assets = {
+            "index.html": (None, None),
+            "robots.txt": _locate_in_dirs(asset_dirs, ("robots.txt",)),
+            "sitemap": sitemap_pair,
+            "sitemap_alt_used": (None, "1" if sitemap_pair[0] and sitemap_pair[0].name == "sitemap-index.xml" else None),
+            "llms.txt": _locate_in_dirs(asset_dirs, ("llms.txt",)),
+            "llms-full.txt": _locate_in_dirs(asset_dirs, ("llms-full.txt",)),
+        }
+
+    fw = _detect_repo_framework(root, primary_dir)
+    if not has_html and fw["id"] == "static-nginx":
+        raise ValueError(
+            f"No index.html or recognized web framework manifest found under {root} "
+            "(checked package.json, next/astro/nuxt configs, pyproject.toml, and index.html)."
+        )
+
+    html_text = assets["index.html"][1]
+    robots_text = assets["robots.txt"][1]
+    sitemap_text = assets["sitemap"][1]
+    llms_text = assets["llms.txt"][1]
+    llms_full_text = assets["llms-full.txt"][1]
+
+    brand = (site_name or "").strip()
+    if not brand and html_text:
+        meta_preview = audit_site.parse_html_metadata(html_text)
+        brand = (meta_preview.get("title") or "").split("|")[0].split("—")[0].split("-")[0].strip()
+    if not brand:
+        brand = clean_domain.split(".")[0].capitalize()
+
+    by_id: dict[int, dict[str, Any]] = {}
+    score_line = "Source-only scan (no built `index.html` found — auditing static assets + framework head checklist)"
+    if has_html:
+        result = audit_site.score_audit_payload(
+            domain=clean_domain,
+            url=base_url + "/",
+            home=_local_resp(html_text, base_url + "/", "text/html; charset=utf-8"),
+            robots=_local_resp(robots_text, base_url + "/robots.txt", "text/plain; charset=utf-8"),
+            sitemap=_local_resp(sitemap_text, base_url + "/sitemap.xml", "application/xml; charset=utf-8"),
+            sitemap_alt_used=assets["sitemap_alt_used"][1] is not None,
+            llms=_local_resp(llms_text, base_url + "/llms.txt", "text/markdown; charset=utf-8"),
+            llms_full=_local_resp(llms_full_text, base_url + "/llms-full.txt", "text/markdown; charset=utf-8"),
+            md=_local_resp(None, base_url + "/", "text/markdown; charset=utf-8"),
+            ssl_days=90,
+            ssl_issuer="Offline Local Audit",
+            ssl_error=None,
+            region_focus=rf,
+        )
+        by_id = {int(c["id"]): c for c in result.get("breakdown") or []}
+        score_line = (
+            f"Offline Score: **{result['overall_score']}/100** "
+            f"(SEO `{result['seo_score']}/50` + GEO `{result['geo_score']}/50`; "
+            "`Accept: text/markdown` is 0/4 offline)"
+        )
+
+    def _needs(check_id: int, missing_asset: bool = False) -> tuple[bool, int]:
+        if not has_html:
+            return missing_asset, 0
+        item = by_id.get(check_id)
+        if not item:
+            return False, 0
+        gap = int(item.get("max", 0)) - int(item.get("score", 0))
+        return gap > 0, gap
+
+    static_dir = fw["static_dir"]
+    fixes: list[tuple[int, str]] = []  # (priority_order: 0=P0, 1=P1, 2=P2, markdown_block)
+
+    # 1. robots.txt AI crawler policy (#9)
+    robots_bad, robots_gap = _needs(9, missing_asset=not bool((robots_text or "").strip()))
+    if robots_bad:
+        target = _join_rel(static_dir, "robots.txt")
+        pts = f" · +{robots_gap} pts" if robots_gap else ""
+        note = " (or export `app/robots.ts` in Next.js App Router)" if fw["id"] == "nextjs-app" else ""
+        block = (
+            f"### [P0{pts}] Create/Update `{target}`{note}\n"
+            f"Explicitly allow major search & AI crawlers and point to `{base_url}/sitemap.xml`:\n"
+            "```txt\n"
+            "User-agent: *\n"
+            "Allow: /\n\n"
+            "User-agent: OAI-SearchBot\nAllow: /\n"
+            "User-agent: GPTBot\nAllow: /\n"
+            "User-agent: PerplexityBot\nAllow: /\n"
+            "User-agent: ClaudeBot\nAllow: /\n"
+            "User-agent: Claude-SearchBot\nAllow: /\n"
+            "User-agent: Google-Extended\nAllow: /\n\n"
+            f"Sitemap: {base_url}/sitemap.xml\n"
+            "```"
+        )
+        fixes.append((0, block))
+
+    # 2. /llms.txt (#10) & /llms-full.txt (#11)
+    llms_bad, llms_gap = _needs(10, missing_asset=not bool(llms_text and len(llms_text.strip()) >= 80))
+    if llms_bad:
+        target = _join_rel(static_dir, "llms.txt")
+        pts = f" · +{llms_gap} pts" if llms_gap else ""
+        block = (
+            f"### [P0{pts}] Add `{target}` (AI Search Directory)\n"
+            "Give ChatGPT Search, Perplexity, and Claude a clean >=80-char Markdown index:\n"
+            "```markdown\n"
+            f"# {brand}\n\n"
+            f"> Concise 1-2 sentence summary of what {brand} does, who it is for, and its core differentiators.\n\n"
+            "## Core Pages\n"
+            f"- [Home]({base_url}/): Product overview, features, and quick start.\n"
+            f"- [Documentation]({base_url}/docs/): Setup guide, API reference, and FAQ.\n\n"
+            "## Full Machine-Readable Knowledge\n"
+            f"- [llms-full.txt]({base_url}/llms-full.txt): Extended technical specification and FAQ.\n"
+            "```"
+        )
+        fixes.append((0, block))
+
+    # 3. sitemap.xml (#5)
+    sm_bad, sm_gap = _needs(5, missing_asset=not bool(sitemap_text and ("<urlset" in sitemap_text or "<sitemapindex" in sitemap_text)))
+    if sm_bad:
+        target = _join_rel(static_dir, "sitemap.xml")
+        pts = f" · +{sm_gap} pts" if sm_gap else ""
+        fw_tip = ""
+        if fw["id"] == "nextjs-app":
+            fw_tip = " (recommended: generate dynamically with `app/sitemap.ts`)"
+        elif fw["id"] == "astro":
+            fw_tip = " (recommended: install `@astrojs/sitemap` in `astro.config.*`)"
+        block = (
+            f"### [P0{pts}] Add/Expand `{target}`{fw_tip}\n"
+            "Include all canonical indexable pages (at least 3 URLs for full score):\n"
+            "```xml\n"
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            f"  <url><loc>{base_url}/</loc><priority>1.0</priority></url>\n"
+            f"  <url><loc>{base_url}/docs/</loc><priority>0.8</priority></url>\n"
+            f"  <url><loc>{base_url}/pricing/</loc><priority>0.7</priority></url>\n"
+            "</urlset>\n"
+            "```"
+        )
+        fixes.append((0, block))
+
+    # 4. Head metadata bundle (#1 Title/Desc, #2 Canonical, #4 OG, #6 hreflang, #12 JSON-LD)
+    head_gaps: list[str] = []
+    head_pts = 0
+    head_snippets: list[str] = []
+
+    td_bad, td_gap = _needs(1, missing_asset=not has_html)
+    if td_bad:
+        head_gaps.append("Title & Meta Description")
+        head_pts += td_gap
+        head_snippets.append(
+            f"<title>{brand} — Clear Value Proposition (15–65 chars)</title>\n"
+            f'<meta name="description" content="Concise 80–160 char summary of {brand} targeting primary user search intent." />'
+        )
+    can_bad, can_gap = _needs(2, missing_asset=not has_html)
+    if can_bad:
+        head_gaps.append("Canonical")
+        head_pts += can_gap
+        head_snippets.append(f'<link rel="canonical" href="{base_url}/" />')
+    og_bad, og_gap = _needs(4, missing_asset=not has_html)
+    if og_bad:
+        head_gaps.append("Open Graph & Twitter Card")
+        head_pts += og_gap
+        head_snippets.append(
+            '<meta property="og:type" content="website" />\n'
+            f'<meta property="og:title" content="{brand}" />\n'
+            f'<meta property="og:description" content="Concise summary for social & AI previews." />\n'
+            f'<meta property="og:url" content="{base_url}/" />\n'
+            f'<meta property="og:image" content="{base_url}/og-cover.png" />\n'
+            '<meta name="twitter:card" content="summary_large_image" />'
+        )
+    hl_bad, hl_gap = _needs(6, missing_asset=False)
+    if hl_bad:
+        head_gaps.append("hreflang")
+        head_pts += hl_gap
+        head_snippets.append(
+            f'<link rel="alternate" hreflang="en" href="{base_url}/" />\n'
+            f'<link rel="alternate" hreflang="x-default" href="{base_url}/" />'
+        )
+    jld_bad, jld_gap = _needs(12, missing_asset=not has_html)
+    if jld_bad:
+        head_gaps.append("JSON-LD @graph")
+        head_pts += jld_gap
+        jld_obj = {
+            "@context": "https://schema.org",
+            "@graph": [
+                {"@type": "Organization", "name": brand, "url": f"{base_url}/"},
+                {"@type": "WebSite", "name": brand, "url": f"{base_url}/"},
+            ],
+        }
+        head_snippets.append(
+            '<script type="application/ld+json">\n'
+            + json.dumps(jld_obj, indent=2, ensure_ascii=False)
+            + "\n</script>"
+        )
+
+    if head_snippets:
+        prio = 0 if (td_bad or jld_bad) else 1
+        tag = "P0" if prio == 0 else "P1"
+        pts = f" · +{head_pts} pts" if head_pts else ""
+        block = (
+            f"### [{tag}{pts}] Patch `<head>` in `{fw['head_target']}` ({', '.join(head_gaps)})\n"
+            "```html\n"
+            + "\n".join(head_snippets)
+            + "\n```"
+        )
+        fixes.append((prio, block))
+
+    # 5. H1 (#3) & SSR visible text density (#13)
+    h1_bad, h1_gap = _needs(3, missing_asset=False)
+    ssr_bad, ssr_gap = _needs(13, missing_asset=False)
+    if h1_bad or ssr_bad:
+        prio = 0 if ssr_bad else 1
+        tag = "P0" if prio == 0 else "P1"
+        pts = f" · +{h1_gap + ssr_gap} pts" if (h1_gap + ssr_gap) else ""
+        notes = []
+        if h1_bad:
+            notes.append("- Ensure exactly **1 primary `<h1>`** headline exists on the landing page.")
+        if ssr_bad:
+            notes.append(f"- Increase initial SSR visible text to **>= 1,800 chars** (at minimum >= 600 chars). {fw['ssr_hint']}")
+        fixes.append((prio, f"### [{tag}{pts}] Fix Heading & SSR Content Density\n" + "\n".join(notes)))
+
+    # 6. /llms-full.txt (#11)
+    llms_full_bad, llms_full_gap = _needs(11, missing_asset=not bool(llms_full_text and len(llms_full_text.strip()) >= 120))
+    if llms_full_bad:
+        target = _join_rel(static_dir, "llms-full.txt")
+        pts = f" · +{llms_full_gap} pts" if llms_full_gap else ""
+        block = (
+            f"### [P2{pts}] Add `{target}` (Deep Reference for LLM Retrieval)\n"
+            f"Publish a >=120-char plain-Markdown file covering architecture, pricing/licensing, CLI/API examples, and FAQs for `{brand}`."
+        )
+        fixes.append((2, block))
+
+    # 7. Accept: text/markdown negotiation (#14)
+    md_block = (
+        "### [P2 · +4 pts live] Optional: Serve `Accept: text/markdown` Negotiation\n"
+        + (
+            "In FastAPI, inspect `request.headers.get('accept', '')` and return `Response(llms_text, media_type='text/markdown; charset=utf-8')` when `text/markdown` is requested."
+            if fw["id"] == "fastapi"
+            else (
+                "Add an Nginx `map` + `location = /` rewrite to serve `/llms.txt` when AI clients send `Accept: text/markdown`:\n"
+                "```nginx\n"
+                'map $http_accept $prefer_markdown { default 0; "~*text/markdown" 1; }\n'
+                "location = / {\n"
+                "  if ($prefer_markdown) { rewrite ^ /llms.txt last; }\n"
+                "  try_files /index.html =404;\n"
+                "}\n"
+                "```"
+            )
+        )
+    )
+    fixes.append((2, md_block))
+
+    fixes.sort(key=lambda item: item[0])
+    out = [
+        f"# IndexRadar SEO & GEO Fix Plan: `{clean_domain}`",
+        "",
+        f"- **Repository:** `{root}`",
+        f"- **Detected Framework:** `{fw['label']}` (`static_dir={static_dir}`, head: `{fw['head_target']}`)",
+        f"- **Baseline:** {score_line}",
+        "- **Mode:** Read-only plan (no files modified — review and apply the snippets below).",
+        "",
+    ]
+    if len(fixes) == 1 and fixes[0][0] == 2:
+        out.append("> All offline static SEO & GEO checks are already passing! Only live server-side polish remains below.")
+        out.append("")
+    out.extend(block + "\n" for _, block in fixes)
+    return "\n".join(out).strip() + "\n"
+
+
 def t_seo_bot_log_summary(
     log_path: str,
     top_n: int = 15,
@@ -909,6 +1292,46 @@ TOOLS: list[dict[str, Any]] = [
         "annotations": _READONLY_LOCAL_ANNOTATIONS,
     },
     {
+        "name": "seo_generate_fix_plan",
+        "description": (
+            "Read-only framework-aware SEO & GEO fix plan generator for a local web repository. Detects the stack "
+            "(Next.js App/Pages Router, Astro, Nuxt, Vite/React/Vue SPA, FastAPI, or Static HTML/Nginx), audits missing "
+            "or low-scoring checks offline, and outputs prioritized (P0/P1/P2), copy-pasteable config & code snippets "
+            "(robots.txt, llms.txt, llms-full.txt, sitemap.xml, canonical/OG/hreflang/JSON-LD, SSR guidance, and "
+            "Accept: text/markdown negotiation) tailored to the exact target paths of that framework without modifying any files. "
+            "（只读识别本地项目框架并按 P0/P1/P2 生成可直接复制落地的 SEO/GEO 修复配置与代码补丁，不自动修改任何文件。）"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["path"],
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Absolute or relative path to the local web repository or static build directory.",
+                },
+                "domain": {
+                    "type": "string",
+                    "default": "example.com",
+                    "description": "Target production domain used inside generated canonical, sitemap, robots.txt, and llms.txt snippets.",
+                },
+                "site_name": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Optional brand/product name used in generated templates (auto-inferred from <title> or domain if omitted).",
+                },
+                "region_focus": {
+                    "type": "string",
+                    "enum": ["global", "cn"],
+                    "default": "global",
+                    "description": "Audience focus: 'global' (default) or 'cn'.",
+                },
+            },
+        },
+        "annotations": _READONLY_LOCAL_ANNOTATIONS,
+    },
+    {
         "name": "seo_bot_log_summary",
         "description": (
             "Parse a local Nginx access log file (supports both IndexRadar TSV format and standard Nginx Combined format) "
@@ -1104,6 +1527,13 @@ def dispatch(name: str, args_dict: dict[str, Any]) -> str:
         return t_seo_audit_local_repo(
             path=args_dict.get("path", ""),
             domain=args_dict.get("domain", "example.com"),
+            region_focus=args_dict.get("region_focus", "global"),
+        )
+    if name == "seo_generate_fix_plan":
+        return t_seo_generate_fix_plan(
+            path=args_dict.get("path", ""),
+            domain=args_dict.get("domain", "example.com"),
+            site_name=args_dict.get("site_name", ""),
             region_focus=args_dict.get("region_focus", "global"),
         )
     if name == "seo_bot_log_summary":

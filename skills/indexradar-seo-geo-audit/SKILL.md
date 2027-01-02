@@ -5,7 +5,7 @@ license: MIT
 compatibility: Works with Claude Code, Cursor, Codex, and Antigravity. Audit script uses Python 3.10+ standard library only and read-only HTTP(S) requests (no third-party packages or API keys).
 metadata:
   author: nghqqa
-  version: "1.0.0"
+  version: "1.1.0"
   homepage: "https://radar.nghqqa.cn/"
   repository: "https://github.com/nghqqa/indexradar"
 ---

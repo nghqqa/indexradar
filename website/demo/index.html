@@ -817,12 +817,12 @@
             <div class="panel-head">
               <div>
                 <h3 data-i18n="st.whTitle">Alerts &amp; Weekly Top 3 Webhook</h3>
-                <p class="panel-sub" data-i18n="st.whSub">Push downtime/SSL alerts and a Monday 09:00 Weekly Top 3 Actions digest to Feishu, DingTalk, Slack, or Discord</p>
+                <p class="panel-sub" data-i18n="st.whSub">Push downtime/SSL alerts and a Monday 09:00 Weekly Top 3 Actions digest to WeCom, Feishu, DingTalk, Slack, or Discord</p>
               </div>
               <button type="button" class="btn btn-secondary btn-xs" id="btn-webhook-test" data-i18n="st.whTest">Send Test Digest</button>
             </div>
             <form id="webhook-settings-form" class="inline-form">
-              <input id="wh-url" name="webhook_url" class="field-sm" style="flex:2;min-width:260px" data-i18n-placeholder="st.whUrlPlaceholder" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/… (leave blank to keep)" />
+              <input id="wh-url" name="webhook_url" class="field-sm" style="flex:2;min-width:260px" data-i18n-placeholder="st.whUrlPlaceholder" placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=… or Feishu/DingTalk/Slack URL" />
               <select id="wh-lang" name="weekly_digest_lang" class="select-ctl">
                 <option value="zh">中文周报</option>
                 <option value="en">English Digest</option>
