@@ -26,6 +26,7 @@ if "psycopg" not in sys.modules:
 from fastapi import HTTPException  # noqa: E402
 
 import auditor  # noqa: E402
+import growth_service  # noqa: E402
 import log_parser  # noqa: E402
 import main as app_main  # noqa: E402
 import umami_service  # noqa: E402
@@ -274,6 +275,16 @@ class TestCoreLogic(unittest.TestCase):
         self.assertIn("Top 3", zh_txt)
         self.assertIn("优化高曝光词", zh_txt)
         self.assertIn("Capture clicks", en_txt)
+
+    def test_baidu_quota_remaining_parser(self):
+        self.assertEqual(growth_service.parse_baidu_quota_remaining('{"remain":0,"success":10}', True), 0)
+        self.assertEqual(growth_service.parse_baidu_quota_remaining('{"remain":95,"success":5}', True), 95)
+        self.assertEqual(
+            growth_service.parse_baidu_quota_remaining('{"error":400,"message":"over quota"}', False),
+            0,
+        )
+        self.assertIsNone(growth_service.parse_baidu_quota_remaining("ReadTimeout", False))
+        self.assertIsNone(growth_service.parse_baidu_quota_remaining("", False))
 
 
 if __name__ == "__main__":

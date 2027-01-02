@@ -6,7 +6,7 @@ import {
   applyStaticI18n,
   formatNumber,
   translateChannelLabel,
-} from "./i18n.js?v=2";
+} from "./i18n.js?v=3";
 
 const state = {
   tab: "overview",
@@ -863,7 +863,17 @@ function renderGrowth(data) {
       <td class="col-right">
         <button class="btn btn-secondary btn-xs" data-push-in="${esc(s.domain)}">${esc(t("gr.btnPushIn"))}</button>
         <button class="btn btn-secondary btn-xs" data-cfg-bd="${esc(s.domain)}">${esc(t("gr.btnBaiduTk"))}</button>
-        ${s.has_baidu_token ? `<button class="btn btn-secondary btn-xs" data-push-bd="${esc(s.domain)}">${esc(t("gr.btnPushBd"))}</button>` : ""}
+        ${
+          !s.has_baidu_token
+            ? ""
+            : s.baidu_quota_exhausted
+            ? `<button class="btn btn-secondary btn-xs" disabled title="${esc(t("gr.btnPushBdFullTip"))}">${esc(t("gr.btnPushBdFull"))}</button>`
+            : `<button class="btn btn-secondary btn-xs" data-push-bd="${esc(s.domain)}">${esc(
+                typeof s.baidu_remain_today === "number" && s.baidu_remain_today > 0
+                  ? t("gr.btnPushBdLeft", { n: s.baidu_remain_today })
+                  : t("gr.btnPushBd")
+              )}</button>`
+        }
       </td>
     </tr>`
     )

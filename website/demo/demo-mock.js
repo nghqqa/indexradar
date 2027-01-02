@@ -795,6 +795,8 @@
         indexnow_ready: s.domain !== "sqlbench.dev",
         has_baidu_token: idx !== 3,
         baidu_push_cursor: (idx * 10 + 10) % Math.max(s.sitemap_urls, 10),
+        baidu_remain_today: idx === 3 ? null : idx < 2 ? 0 : 10,
+        baidu_quota_exhausted: idx < 2,
       })),
       push_logs: [
         { id: 301, pushed_at: isoDaysAgo(0, 3), domain: "cloudkit.dev", provider: "indexnow", urls_count: 64, http_status: 200, success: true, message: "HTTP 200 (Accepted)", sample_urls: ["https://cloudkit.dev/", "https://cloudkit.dev/guides/self-hosted-tunnel/"] },

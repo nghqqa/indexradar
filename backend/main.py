@@ -49,6 +49,7 @@ from growth_service import (
     check_indexnow_key_hosted,
     get_ai_probe_settings,
     get_effective_indexnow_key,
+    parse_baidu_quota_remaining,
     push_baidu,
     push_baidu_all_scheduled,
     push_indexnow,
@@ -1314,6 +1315,16 @@ async def growth_overview():
         logs = conn.execute(
             "SELECT * FROM push_logs ORDER BY pushed_at DESC LIMIT 30"
         ).fetchall()
+        baidu_today_rows = conn.execute(
+            """
+            SELECT DISTINCT ON (domain) domain, success, message
+            FROM push_logs
+            WHERE provider = 'baidu'
+              AND (pushed_at AT TIME ZONE 'Asia/Shanghai')::date = (NOW() AT TIME ZONE 'Asia/Shanghai')::date
+              AND (message ILIKE '%"remain"%' OR message ILIKE '%over quota%')
+            ORDER BY domain, pushed_at DESC, id DESC
+            """
+        ).fetchall()
         queries = conn.execute(
             """
             SELECT
@@ -1344,17 +1355,25 @@ async def growth_overview():
         ).fetchall()
 
     cfg_map = {c["domain"]: c for c in cfgs}
+    baidu_remain_map = {
+        r["domain"]: parse_baidu_quota_remaining(r["message"], bool(r["success"]))
+        for r in baidu_today_rows
+    }
     # 并发检测每个站点的 IndexNow key 验证文件可达状态
     async def _enrich_site(s):
         c = cfg_map.get(s["domain"], {})
         eff_key = (c.get("indexnow_key") or INDEXNOW_KEY or "").strip()
         hosted = await check_indexnow_key_hosted(s["domain"], eff_key) if eff_key else False
+        has_bd = bool((c.get("baidu_token") or "").strip())
+        remain_today = baidu_remain_map.get(s["domain"]) if has_bd else None
         return {
             **s,
             "indexnow_key_preview": (eff_key[:8] + "…" + eff_key[-4:]) if len(eff_key) >= 12 else eff_key,
             "indexnow_ready": hosted,
-            "has_baidu_token": bool((c.get("baidu_token") or "").strip()),
+            "has_baidu_token": has_bd,
             "baidu_push_cursor": int(c.get("baidu_push_cursor") or 0),
+            "baidu_remain_today": remain_today,
+            "baidu_quota_exhausted": bool(has_bd and remain_today == 0),
         }
 
     site_rows = list(await asyncio.gather(*[_enrich_site(s) for s in sites]))

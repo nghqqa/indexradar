@@ -140,6 +140,19 @@ async def push_indexnow(domain: str, custom_urls: list[str] | None = None) -> di
     }
 
 
+def parse_baidu_quota_remaining(message: str | None, success: bool = False) -> int | None:
+    """从百度主动推送回执中解析当日剩余配额；无法判断（如网络超时）时返回 None。"""
+    text = (message or "").strip()
+    if not text:
+        return None
+    m_rem = re.search(r'"remain"\s*:\s*(\d+)', text)
+    if m_rem:
+        return int(m_rem.group(1))
+    if not success and "over quota" in text.lower():
+        return 0
+    return None
+
+
 async def push_baidu(domain: str, custom_urls: list[str] | None = None) -> dict[str, Any]:
     """向百度搜索资源平台主动推送 API 提交 URL（支持游标轮询与配额自适应降级）。"""
     with get_seo_conn() as conn:
@@ -216,6 +229,7 @@ async def push_baidu(domain: str, custom_urls: list[str] | None = None) -> dict[
         "http_status": http_status,
         "success": success,
         "message": msg,
+        "remain": parse_baidu_quota_remaining(msg, success),
     }
 
 
