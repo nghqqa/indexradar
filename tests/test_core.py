@@ -224,6 +224,40 @@ class TestCoreLogic(unittest.TestCase):
             self.assertTrue(item["title_en"] and item["title_zh"])
             self.assertTrue(item["detail_en"] and item["detail_zh"])
 
+    def test_webhook_payload_formatting_and_weekly_digest_text(self):
+        feishu = auditor.build_webhook_payload("https://open.feishu.cn/open-apis/bot/v2/hook/abc", "T", "hello")
+        self.assertEqual(feishu, {"msg_type": "text", "content": {"text": "hello"}})
+        ding = auditor.build_webhook_payload("https://oapi.dingtalk.com/robot/send?access_token=xyz", "T", "hello")
+        self.assertEqual(ding, {"msgtype": "text", "text": {"content": "hello"}})
+        slack = auditor.build_webhook_payload("https://hooks.slack.com/services/a/b/c", "T", "hello", {"k": 1})
+        self.assertEqual(slack["text"], "hello")
+        self.assertEqual(slack["k"], 1)
+
+        masked = app_main._mask_webhook_url("https://open.feishu.cn/open-apis/bot/v2/hook/secret123456")
+        self.assertNotIn("secret", masked)
+        self.assertTrue(masked.endswith("123456"))
+
+        overview_sample = {
+            "kpis": {"avg_overall_score": 98.5, "owned_online": 8, "owned_total": 8, "visitors": 320, "bot_total_hits": 660, "bot_ai_hits": 210},
+            "weekly_actions": [
+                {
+                    "priority": "P1",
+                    "domain": "example.com",
+                    "title_zh": "优化高曝光词",
+                    "title_en": "Capture clicks",
+                    "metric_zh": "50 曝光",
+                    "metric_en": "50 imps",
+                    "detail_zh": "优化标题",
+                    "detail_en": "Sharpen title",
+                }
+            ],
+        }
+        zh_txt = app_main._format_weekly_digest_text(overview_sample, lang="zh")
+        en_txt = app_main._format_weekly_digest_text(overview_sample, lang="en")
+        self.assertIn("Top 3", zh_txt)
+        self.assertIn("优化高曝光词", zh_txt)
+        self.assertIn("Capture clicks", en_txt)
+
 
 if __name__ == "__main__":
     unittest.main()

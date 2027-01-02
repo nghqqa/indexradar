@@ -13,6 +13,7 @@ import time
 from contextlib import asynccontextmanager
 from typing import Any
 
+import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
@@ -21,9 +22,17 @@ from fastapi.staticfiles import StaticFiles
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from pydantic import BaseModel, Field
 
-from auditor import audit_all_sites, audit_single_site, fetch_site_asset, sample_sitemap_pages
+from auditor import (
+    audit_all_sites,
+    audit_single_site,
+    build_webhook_payload,
+    fetch_site_asset,
+    get_effective_webhook_url,
+    sample_sitemap_pages,
+)
 from config import (
     ADMIN_PASSWORD,
+    ALERT_WEBHOOK_URL,
     APP_NAME,
     APP_SUBTITLE,
     AUDIT_INTERVAL_MINUTES,
@@ -199,6 +208,148 @@ async def _scheduled_sc_sync():
         logger.exception("Scheduled GSC/Bing sync error: %s", exc)
 
 
+def _mask_webhook_url(url: str) -> str:
+    raw = (url or "").strip()
+    if not raw:
+        return ""
+    if len(raw) <= 32:
+        return raw[:14] + "…"
+    return f"{raw[:26]}…{raw[-6:]}"
+
+
+def _validate_webhook_url(raw_url: str) -> str:
+    url = (raw_url or "").strip()
+    if not url:
+        return ""
+    if not url.startswith(("https://", "http://")):
+        raise HTTPException(status_code=400, detail="Webhook URL must start with https:// or http://")
+    _validate_public_domain(url)
+    return url
+
+
+def _get_webhook_settings() -> dict[str, Any]:
+    with get_seo_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT key, value FROM app_settings
+            WHERE key IN (
+                'alert_webhook_url',
+                'weekly_digest_enabled',
+                'weekly_digest_lang',
+                'weekly_digest_last_sent',
+                'weekly_digest_last_status'
+            )
+            """
+        ).fetchall()
+    m = {r["key"]: (r["value"] or "").strip() for r in rows}
+    db_url = m.get("alert_webhook_url", "")
+    eff_url = db_url or ALERT_WEBHOOK_URL
+    enabled_raw = m.get("weekly_digest_enabled", "")
+    enabled = (enabled_raw.lower() == "true") if enabled_raw else bool(eff_url)
+    lang = m.get("weekly_digest_lang", "zh").lower()
+    if lang not in ("zh", "en"):
+        lang = "zh"
+    return {
+        "configured": bool(eff_url),
+        "from_env": bool(not db_url and ALERT_WEBHOOK_URL),
+        "webhook_url_masked": _mask_webhook_url(eff_url),
+        "weekly_digest_enabled": enabled,
+        "weekly_digest_lang": lang,
+        "last_sent": m.get("weekly_digest_last_sent", ""),
+        "last_status": m.get("weekly_digest_last_status", ""),
+    }
+
+
+def _format_weekly_digest_text(overview: dict[str, Any], lang: str = "zh") -> str:
+    k = overview.get("kpis") or {}
+    actions = overview.get("weekly_actions") or []
+    is_zh = lang != "en"
+    if is_zh:
+        lines = [
+            f"[{APP_NAME}] 每周 SEO & GEO Top 3 优先行动",
+            f"站群均分：{k.get('avg_overall_score', 0)}/100（在线 {k.get('owned_online', 0)}/{k.get('owned_total', 0)}）"
+            f" · 近7天访客：{k.get('visitors', 0)} UV · 爬虫抓取：{k.get('bot_total_hits', 0)}（AI {k.get('bot_ai_hits', 0)}）",
+            "",
+        ]
+        if not actions:
+            lines.append("本周暂无紧急行动项，建议持续观察 Search Console 曝光与爬虫抓取走势。")
+        else:
+            for idx, a in enumerate(actions, 1):
+                lines.append(f"#{idx} [{a.get('priority')}] {a.get('domain')} — {a.get('title_zh') or a.get('title_en')}")
+                lines.append(f"   指标：{a.get('metric_zh') or a.get('metric_en')}")
+                lines.append(f"   建议：{a.get('detail_zh') or a.get('detail_en')}")
+        return "\n".join(lines)
+
+    lines = [
+        f"[{APP_NAME}] Weekly SEO & GEO Top 3 Actions",
+        f"Fleet Score: {k.get('avg_overall_score', 0)}/100 (Online {k.get('owned_online', 0)}/{k.get('owned_total', 0)})"
+        f" · 7d Visitors: {k.get('visitors', 0)} UV · Bot Crawls: {k.get('bot_total_hits', 0)} (AI {k.get('bot_ai_hits', 0)})",
+        "",
+    ]
+    if not actions:
+        lines.append("No urgent weekly actions this week. Keep monitoring Search Console impressions and crawler trends.")
+    else:
+        for idx, a in enumerate(actions, 1):
+            lines.append(f"#{idx} [{a.get('priority')}] {a.get('domain')} — {a.get('title_en') or a.get('title_zh')}")
+            lines.append(f"   Metric: {a.get('metric_en') or a.get('metric_zh')}")
+            lines.append(f"   Action: {a.get('detail_en') or a.get('detail_zh')}")
+    return "\n".join(lines)
+
+
+async def _send_weekly_digest(force: bool = False) -> dict[str, Any]:
+    cfg = _get_webhook_settings()
+    webhook_url = get_effective_webhook_url()
+    if not webhook_url:
+        return {"ok": False, "status_code": None, "message": "Webhook URL is not configured", "preview": ""}
+    if not force and not cfg["weekly_digest_enabled"]:
+        return {"ok": False, "status_code": None, "message": "Weekly digest is disabled", "preview": ""}
+
+    overview = await get_overview(days=7)
+    summary = _format_weekly_digest_text(overview, lang=cfg["weekly_digest_lang"])
+    payload = build_webhook_payload(
+        webhook_url,
+        f"{APP_NAME} Weekly Top 3 Actions",
+        summary,
+        {"weekly_actions": overview.get("weekly_actions") or []},
+    )
+    ok = False
+    status_code: int | None = None
+    msg = ""
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0)) as client:
+            resp = await client.post(webhook_url, json=payload)
+            status_code = resp.status_code
+            ok = 200 <= resp.status_code < 300
+            msg = f"HTTP {resp.status_code}" if ok else f"HTTP {resp.status_code}: {resp.text[:160]}"
+    except Exception as exc:
+        msg = str(exc)[:160]
+
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    with get_seo_conn() as conn:
+        for k_name, v_val in (
+            ("weekly_digest_last_sent", now_iso),
+            ("weekly_digest_last_status", "OK (" + msg + ")" if ok else "ERR (" + msg + ")"),
+        ):
+            conn.execute(
+                """
+                INSERT INTO app_settings (key, value, updated_at)
+                VALUES (%s, %s, NOW())
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+                """,
+                (k_name, v_val),
+            )
+    return {"ok": ok, "status_code": status_code, "message": msg, "preview": summary}
+
+
+async def _scheduled_weekly_digest():
+    try:
+        res = await _send_weekly_digest(force=False)
+        if res.get("ok"):
+            logger.info("Scheduled weekly Top 3 digest delivered: %s", res.get("message"))
+    except Exception as exc:
+        logger.exception("Scheduled weekly digest error: %s", exc)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_pools()
@@ -241,8 +392,14 @@ async def lifespan(app: FastAPI):
         id="daily_search_console_sync",
         replace_existing=True,
     )
+    scheduler.add_job(
+        _scheduled_weekly_digest,
+        CronTrigger(day_of_week="mon", hour=9, minute=0, timezone="Asia/Shanghai"),
+        id="weekly_top3_digest",
+        replace_existing=True,
+    )
     scheduler.start()
-    if ADMIN_PASSWORD in ("change-me-now", "admin", "password", "123456"):
+    if ADMIN_PASSWORD in ("change-me-now", "indexradar-demo", "admin", "password", "123456"):
         logger.warning("SECURITY WARNING: ADMIN_PASSWORD is using a weak/default value! Update .env immediately.")
     if "default-secret" in SESSION_SECRET or len(SESSION_SECRET) < 16:
         logger.warning("SECURITY WARNING: SESSION_SECRET is using a weak/default value! Set a strong random secret in .env.")
@@ -1075,6 +1232,51 @@ async def api_sample_sitemap_audit(site_id: int, limit: int = Query(10, ge=1, le
     if not site:
         raise HTTPException(status_code=404, detail="站点不存在")
     return await sample_sitemap_pages(site["domain"], limit=limit)
+
+
+class WebhookSettingsPayload(BaseModel):
+    webhook_url: str | None = None
+    clear_webhook: bool = False
+    weekly_digest_enabled: bool = True
+    weekly_digest_lang: str = Field(default="zh", pattern="^(zh|en)$")
+
+
+@app.get("/api/settings/webhook", dependencies=[Depends(require_auth)])
+async def api_get_webhook_settings():
+    return _get_webhook_settings()
+
+
+@app.post("/api/settings/webhook", dependencies=[Depends(require_auth)])
+async def api_save_webhook_settings(payload: WebhookSettingsPayload):
+    items: list[tuple[str, str]] = [
+        ("weekly_digest_enabled", "true" if payload.weekly_digest_enabled else "false"),
+        ("weekly_digest_lang", payload.weekly_digest_lang),
+    ]
+    if payload.clear_webhook:
+        items.append(("alert_webhook_url", ""))
+    elif payload.webhook_url is not None and payload.webhook_url.strip():
+        validated = _validate_webhook_url(payload.webhook_url)
+        items.append(("alert_webhook_url", validated))
+
+    with get_seo_conn() as conn:
+        for k_name, v_val in items:
+            conn.execute(
+                """
+                INSERT INTO app_settings (key, value, updated_at)
+                VALUES (%s, %s, NOW())
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+                """,
+                (k_name, v_val),
+            )
+    return _get_webhook_settings()
+
+
+@app.post("/api/settings/webhook/test", dependencies=[Depends(require_auth)])
+async def api_test_webhook_digest():
+    res = await _send_weekly_digest(force=True)
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("message") or "Webhook delivery failed")
+    return res
 
 
 # ---------- 第二阶段：主动推送（IndexNow / 百度）与搜索/AI 可见度拨测 ----------

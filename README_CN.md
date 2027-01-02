@@ -63,13 +63,18 @@ IndexRadar 既可以**免部署直接接进你的 AI 客户端**，也可以**�
 
 ## 一分钟 Docker Compose 快速启动
 
+本地零配置体验（`.env` 为可选，内置 `postgres:16-alpine`，默认体验密码 `indexradar-demo`）：
+
 ```bash
-git clone https://github.com/nghqqa/indexradar.git
-cd indexradar
-cp .env.example .env
+git clone https://github.com/nghqqa/indexradar.git && cd indexradar
+docker compose up -d --build
 ```
 
-编辑 `.env`，至少修改管理员密码、Session 密钥与数据库密码：
+生产部署请复制 `.env.example` 为 `.env`，修改管理员密码、Session 密钥与数据库密码后执行 `docker compose up -d`：
+
+```bash
+cp .env.example .env
+```
 
 ```env
 ADMIN_PASSWORD=your-strong-admin-password
@@ -81,14 +86,7 @@ SEED_SITES=example.com,docs.example.com
 PIP_INDEX_URL=https://mirrors.cloud.tencent.com/pypi/simple
 ```
 
-启动服务（内置 `postgres:16-alpine`，开箱即用）：
-
-```bash
-mkdir -p logs
-docker compose up -d --build
-```
-
-访问 `http://127.0.0.1:8790`（生产环境建议参考 [`deploy/nginx-indexradar.conf`](./deploy/nginx-indexradar.conf) 配置 HTTPS 反代并加上 `X-Robots-Tag: noindex, nofollow`）。
+访问 `http://127.0.0.1:8790`（生产环境建议参考 [`deploy/nginx-indexradar.conf`](./deploy/nginx-indexradar.conf) 配置 HTTPS 反代并加上 `X-Robots-Tag: noindex, nofollow`）。在后台「**站点与设置**」页面可直接配置 **飞书 / 钉钉 / Slack / Discord Webhook**，开启宕机/SSL 告警与每周一 09:00 **Weekly Top 3 优先行动周报**自动推送。
 
 > **已有 Umami 的服务器**：可使用 [`docker-compose.with-umami.yml`](./docker-compose.with-umami.yml) 复用现有 PostgreSQL 实例，无需多起一个数据库容器。
 

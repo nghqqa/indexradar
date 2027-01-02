@@ -30,8 +30,12 @@ services:
     ports:
       - "${BIND_HOST:-127.0.0.1}:${APP_PORT:-8790}:8790"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-indexradar-demo}
+      SESSION_SECRET: ${SESSION_SECRET:-change-this-session-secret-in-prod}
+      SEED_SITES: ${SEED_SITES:-radar.nghqqa.cn}
       SEO_DB_URL: postgresql://${POSTGRES_USER:-indexradar}:${POSTGRES_PASSWORD:-indexradar_change_me}@db:5432/${POSTGRES_DB:-indexradar}
     volumes:
       # Optional: mount host Nginx log directory (read-only) for real-time Search & AI Bot Radar

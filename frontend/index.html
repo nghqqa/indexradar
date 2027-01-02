@@ -770,6 +770,28 @@
               </table>
             </div>
           </div>
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 data-i18n="st.whTitle">Alerts &amp; Weekly Top 3 Webhook</h3>
+                <p class="panel-sub" data-i18n="st.whSub">Push downtime/SSL alerts and a Monday 09:00 Weekly Top 3 Actions digest to Feishu, DingTalk, Slack, or Discord</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-webhook-test" data-i18n="st.whTest">Send Test Digest</button>
+            </div>
+            <form id="webhook-settings-form" class="inline-form">
+              <input id="wh-url" name="webhook_url" class="field-sm" style="flex:2;min-width:260px" data-i18n-placeholder="st.whUrlPlaceholder" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/… (leave blank to keep)" />
+              <select id="wh-lang" name="weekly_digest_lang" class="select-ctl">
+                <option value="zh">中文周报</option>
+                <option value="en">English Digest</option>
+              </select>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-2);white-space:nowrap">
+                <input type="checkbox" id="wh-enabled" name="weekly_digest_enabled" checked />
+                <span data-i18n="st.whEnable">Monday 09:00 Digest</span>
+              </label>
+              <button type="submit" class="btn btn-primary" data-i18n="st.whSave">Save Webhook</button>
+            </form>
+            <div id="wh-status" class="caption" style="margin-top:8px"></div>
+          </div>
         </section>
       </main>
     </div>

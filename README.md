@@ -88,15 +88,20 @@ Traditional SEO dashboards only look at classic Google keywords. In 2026, indie 
 
 ---
 
-## Quick Start (1 Minute with Docker Compose)
+## Quick Start (1-Command Local Try or Production Deploy)
+
+Try locally with **zero configuration** (`.env` is optional; default login password is `indexradar-demo` and bundles `postgres:16-alpine`):
 
 ```bash
-git clone https://github.com/nghqqa/indexradar.git
-cd indexradar
-cp .env.example .env
+git clone https://github.com/nghqqa/indexradar.git && cd indexradar
+docker compose up -d --build
 ```
 
-Edit `.env` and set at least `ADMIN_PASSWORD`, `SESSION_SECRET`, and `POSTGRES_PASSWORD`:
+For production, copy `.env.example` to `.env` and set strong secrets (`ADMIN_PASSWORD`, `SESSION_SECRET`, `POSTGRES_PASSWORD`, and optional `SEED_SITES`), then re-run `docker compose up -d`:
+
+```bash
+cp .env.example .env
+```
 
 ```env
 ADMIN_PASSWORD=your-strong-admin-password
@@ -106,14 +111,7 @@ POSTGRES_PASSWORD=your-strong-db-password
 SEED_SITES=example.com,docs.example.com
 ```
 
-Start the stack (bundles `postgres:16-alpine` automatically; no external database required):
-
-```bash
-mkdir -p logs
-docker compose up -d --build
-```
-
-Open `http://127.0.0.1:8790` (or reverse-proxy it behind HTTPS using [`deploy/nginx-indexradar.conf`](./deploy/nginx-indexradar.conf)) and sign in with `ADMIN_PASSWORD`.
+Open `http://127.0.0.1:8790` (or reverse-proxy it behind HTTPS using [`deploy/nginx-indexradar.conf`](./deploy/nginx-indexradar.conf)) and sign in with `ADMIN_PASSWORD`. In **Sites & Settings**, you can also configure a **Feishu / DingTalk / Slack / Discord Webhook** to receive downtime/SSL alerts and a Monday 09:00 **Weekly Top 3 Actions** digest automatically.
 
 > **Tip for users in mainland China**: Pass `PIP_INDEX_URL=https://mirrors.cloud.tencent.com/pypi/simple` in `.env` to accelerate Docker image builds.
 >

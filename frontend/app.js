@@ -1101,10 +1101,30 @@ function renderSearchConsole(data) {
 
 // ---------- 6. Sites & Benchmarks ----------
 async function loadSites() {
-  const data = await api("/api/sites");
+  const [data, wh] = await Promise.all([
+    api("/api/sites"),
+    api("/api/settings/webhook").catch(() => null),
+  ]);
   state.sites = data.sites;
   syncDomainSelector(data.sites);
   renderSites(data.sites);
+  if (wh) renderWebhookSettings(wh);
+}
+
+function renderWebhookSettings(wh) {
+  const langEl = $("#wh-lang");
+  const enEl = $("#wh-enabled");
+  const stEl = $("#wh-status");
+  if (langEl && wh.weekly_digest_lang) langEl.value = wh.weekly_digest_lang;
+  if (enEl) enEl.checked = Boolean(wh.weekly_digest_enabled);
+  if (stEl) {
+    if (!wh.configured) {
+      stEl.textContent = t("st.whUnset");
+    } else {
+      const sent = wh.last_sent ? ` · ${t("st.whLastSent", { time: wh.last_sent.slice(0, 16).replace("T", " "), st: wh.last_status || "OK" })}` : "";
+      stEl.textContent = `${t("st.whActive", { url: wh.webhook_url_masked })}${sent}`;
+    }
+  }
 }
 
 function renderSites(sites) {
@@ -1531,6 +1551,39 @@ function bindEvents() {
       await loadSites();
     } catch (err) {
       toast(err.message);
+    }
+  });
+
+  $("#webhook-settings-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const urlVal = ($("#wh-url")?.value || "").trim();
+    const payload = {
+      webhook_url: urlVal || null,
+      weekly_digest_lang: $("#wh-lang")?.value || "zh",
+      weekly_digest_enabled: Boolean($("#wh-enabled")?.checked),
+    };
+    try {
+      const res = await api("/api/settings/webhook", { method: "POST", body: JSON.stringify(payload) });
+      if ($("#wh-url")) $("#wh-url").value = "";
+      renderWebhookSettings(res);
+      toast(t("st.whSaved"));
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  $("#btn-webhook-test")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await api("/api/settings/webhook/test", { method: "POST" });
+      toast(t("st.whTestOk", { msg: res.message || "200" }));
+      const wh = await api("/api/settings/webhook").catch(() => null);
+      if (wh) renderWebhookSettings(wh);
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      btn.disabled = false;
     }
   });
 

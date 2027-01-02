@@ -1052,6 +1052,17 @@
     if (p === "/api/sites") {
       return jsonResponse({ sites: DEMO_SITES });
     }
+    if (p === "/api/settings/webhook") {
+      return jsonResponse({
+        configured: true,
+        from_env: false,
+        webhook_url_masked: "https://hooks.slack.com/se…DEMO01",
+        weekly_digest_enabled: true,
+        weekly_digest_lang: isZh() ? "zh" : "en",
+        last_sent: isoDaysAgo(1, 0),
+        last_status: "OK (HTTP 200)",
+      });
+    }
     const histMatch = p.match(/^\/api\/audits\/(\d+)\/history$/);
     if (histMatch) {
       return jsonResponse(buildAuditHistory(Number(histMatch[1])));

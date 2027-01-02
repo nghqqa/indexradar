@@ -59,8 +59,43 @@ def _collect_audit_alerts(results: list[dict[str, Any]]) -> list[dict[str, Any]]
     return alerts
 
 
+def build_webhook_payload(
+    webhook_url: str,
+    title: str,
+    summary: str,
+    extras: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Format webhook JSON payload for Feishu/Lark, DingTalk, Slack, Discord, and generic endpoints."""
+    host = (urlparse(webhook_url).hostname or "").lower()
+    if "feishu.cn" in host or "larksuite.com" in host:
+        return {"msg_type": "text", "content": {"text": summary}}
+    if "dingtalk.com" in host:
+        return {"msgtype": "text", "text": {"content": summary}}
+    payload: dict[str, Any] = {
+        "title": title,
+        "text": summary,
+        "content": summary,
+        "msg_type": "text",
+    }
+    if extras:
+        payload.update(extras)
+    return payload
+
+
+def get_effective_webhook_url() -> str:
+    try:
+        with get_seo_conn() as conn:
+            row = conn.execute("SELECT value FROM app_settings WHERE key = 'alert_webhook_url'").fetchone()
+        if row and (row["value"] or "").strip():
+            return row["value"].strip()
+    except Exception:
+        pass
+    return ALERT_WEBHOOK_URL
+
+
 async def _notify_audit_alerts(results: list[dict[str, Any]]) -> int:
-    if not ALERT_WEBHOOK_URL:
+    webhook_url = get_effective_webhook_url()
+    if not webhook_url:
         return 0
     alerts = _collect_audit_alerts(results)
     if not alerts:
@@ -73,15 +108,10 @@ async def _notify_audit_alerts(results: list[dict[str, Any]]) -> int:
     lines = [f"[IndexRadar Alert] {len(due)} issue(s) detected:"]
     lines.extend(f"- {a['domain']}: {a['reason']}" for a in due)
     summary = "\n".join(lines)
-    payload = {
-        "text": summary,
-        "content": summary,
-        "msg_type": "text",
-        "alerts": due,
-    }
+    payload = build_webhook_payload(webhook_url, "IndexRadar Alert", summary, {"alerts": due})
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(10.0)) as client:
-            resp = await client.post(ALERT_WEBHOOK_URL, json=payload)
+            resp = await client.post(webhook_url, json=payload)
             if 200 <= resp.status_code < 300:
                 for a in due:
                     _last_alert_sent[a["key"]] = now
