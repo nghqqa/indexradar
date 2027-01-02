@@ -19,3 +19,6 @@
 
 ## Full Machine-Readable Knowledge
 - [llms-full.txt](https://radar.nghqqa.cn/llms-full.txt): Complete technical specification, environment variables, scoring rubric, bot taxonomy, and deployment recipes.
+
+## Done-For-You Services
+- [Commercial SEO & GEO Audit, Implementation & Private Radar Setup](https://radar.nghqqa.cn/#services) ([中文服务方案](https://radar.nghqqa.cn/zh/#services)): Fixed-scope technical SEO/GEO audit, remediation, and self-hosted IndexRadar deployment for indie SaaS and B2B websites (contact: `hi@nghqqa.cn`).

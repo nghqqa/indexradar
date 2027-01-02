@@ -372,6 +372,42 @@ p { text-wrap: pretty; }
 .faq-item[open] summary::after { transform: rotate(45deg); }
 .faq-item p { margin: 0 0 18px; color: var(--ink-2); font-size: 15px; line-height: 1.6; max-width: 75ch; }
 
+/* Commercial Services / Done-For-You Tiers */
+.service-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+@media (max-width: 920px) { .service-grid { grid-template-columns: 1fr; } }
+.service-card {
+  display: flex; flex-direction: column; gap: 16px;
+  padding: 28px; border-radius: var(--r-lg);
+  background: var(--bg-2); border: 1px solid var(--line-2);
+}
+.service-card.is-featured {
+  background: var(--bg); border: 1.5px solid var(--blue); box-shadow: var(--sh-card-h);
+}
+.service-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.service-badge {
+  display: inline-flex; align-items: center; padding: 4px 10px; border-radius: var(--pill);
+  font: 600 12px/1 var(--f-text); background: var(--ok-bg); color: var(--ok);
+}
+.service-card.is-featured .service-badge { background: rgba(0, 113, 227, 0.12); color: var(--blue); }
+.service-price { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.service-price strong { font: 600 34px/1.05 var(--f-display); color: var(--ink); letter-spacing: -0.02em; }
+.service-price del { font: 500 16px/1 var(--f-text); color: var(--ink-3); }
+.service-eta { font-size: 13px; color: var(--ink-2); }
+.service-desc { margin: 0; font-size: 14.5px; color: var(--ink-2); line-height: 1.55; }
+.service-list { list-style: none; margin: 2px 0 auto; padding: 0; display: grid; gap: 10px; }
+.service-list li {
+  display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: start;
+  font-size: 14.5px; color: var(--ink); line-height: 1.45;
+}
+.service-list li::before { content: "\2713"; color: var(--ok); font-weight: 700; }
+.service-cta { margin-top: 8px; width: 100%; }
+.service-note {
+  margin-top: 24px; padding: 16px 20px; border-radius: var(--r-md);
+  background: var(--bg-2); color: var(--ink-2); font-size: 14px; line-height: 1.6;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+}
+.service-note strong { color: var(--ink); }
+
 /* Article / Guide pages */
 .article-hero { padding: calc(var(--nav-h) + 56px) 0 44px; }
 .breadcrumb { font-size: 13.5px; color: var(--ink-2); margin-bottom: 16px; display: flex; gap: 8px; flex-wrap: wrap; }

@@ -603,6 +603,8 @@ def score_audit_payload(
     ssl_issuer: str | None,
     ssl_error: str | None,
     region_focus: str = "global",
+    sitemap_urls_override: int | None = None,
+    sitemap_has_hreflang_override: bool = False,
 ) -> dict[str, Any]:
     """Compute the exact 14-point SEO (50) + GEO (50) = 100 audit report."""
     http_status = home.get("status")
@@ -644,6 +646,9 @@ def score_audit_payload(
         and ("<urlset" in sitemap_text or "<sitemapindex" in sitemap_text)
     )
     sitemap_urls, sitemap_has_hreflang = extract_sitemap_count(sitemap_text if has_sitemap else "")
+    if has_sitemap and sitemap_urls_override is not None and sitemap_urls_override > 0:
+        sitemap_urls = sitemap_urls_override
+        sitemap_has_hreflang = sitemap_has_hreflang or sitemap_has_hreflang_override
 
     llms_text = llms.get("text", "")
     has_llms = bool(
@@ -1214,6 +1219,38 @@ def audit_url(raw_url: str, timeout: float = DEFAULT_TIMEOUT, region_focus: str 
             sitemap = alt
             sitemap_alt_used = True
 
+    sitemap_urls_override: int | None = None
+    sitemap_has_hreflang_override = False
+    sm_body = sitemap.get("text") or ""
+    if sitemap.get("status") == 200 and "<sitemapindex" in sm_body.lower():
+        child_urls: list[str] = []
+        for raw_child in _SITEMAP_LOC_RE.findall(sm_body):
+            child_url = html.unescape(raw_child).strip()
+            cp = urlparse(child_url)
+            if cp.scheme.lower() in ("http", "https") and cp.hostname and _hosts_match(cp.hostname, host):
+                if child_url not in child_urls:
+                    child_urls.append(child_url)
+            if len(child_urls) >= 5:
+                break
+        if child_urls:
+            total_child_urls = 0
+            any_hreflang = False
+            with ThreadPoolExecutor(max_workers=min(5, len(child_urls))) as child_pool:
+                child_futs = [
+                    child_pool.submit(fetch_url, cu, host, timeout=min(clamped_timeout, 8.0))
+                    for cu in child_urls
+                ]
+                for fut in child_futs:
+                    cresp = fut.result()
+                    ctext = cresp.get("text") or ""
+                    if cresp.get("status") == 200 and "<urlset" in ctext.lower():
+                        c_cnt, c_hl = extract_sitemap_count(ctext)
+                        total_child_urls += c_cnt
+                        any_hreflang = any_hreflang or c_hl
+            if total_child_urls > 0:
+                sitemap_urls_override = total_child_urls
+                sitemap_has_hreflang_override = any_hreflang
+
     return score_audit_payload(
         domain=host,
         url=page_url,
@@ -1228,6 +1265,8 @@ def audit_url(raw_url: str, timeout: float = DEFAULT_TIMEOUT, region_focus: str 
         ssl_issuer=ssl_issuer,
         ssl_error=ssl_error,
         region_focus=region_focus,
+        sitemap_urls_override=sitemap_urls_override,
+        sitemap_has_hreflang_override=sitemap_has_hreflang_override,
     )
 
 

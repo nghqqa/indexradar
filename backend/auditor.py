@@ -316,6 +316,30 @@ async def audit_single_site(site: dict[str, Any]) -> dict[str, Any]:
                 sitemap_resp = alt_resp
                 sitemap_alt_used = True
 
+        # 若返回的是 <sitemapindex>，最多跟进前 5 个同域子 sitemap 汇总真实 URL 数
+        sitemap_child_urls_override = 0
+        sitemap_child_hreflang = False
+        if sitemap_resp and sitemap_resp.status_code == 200 and "<sitemapindex" in sitemap_resp.text.lower():
+            raw_children = re.findall(r"<loc>\s*([^<]+?)\s*</loc>", sitemap_resp.text, re.I)
+            child_urls: list[str] = []
+            norm_domain = domain[4:] if domain.startswith("www.") else domain
+            for raw_c in raw_children:
+                cu = html.unescape(raw_c).strip()
+                cp = urlparse(cu)
+                chost = (cp.hostname or "").lower()
+                chost_norm = chost[4:] if chost.startswith("www.") else chost
+                if cp.scheme in ("http", "https") and chost_norm == norm_domain and cu not in child_urls:
+                    child_urls.append(cu)
+                if len(child_urls) >= 5:
+                    break
+            if child_urls:
+                child_results = await asyncio.gather(*[_fetch(client, cu) for cu in child_urls])
+                for cresp, _, _ in child_results:
+                    if cresp is not None and cresp.status_code == 200 and "<urlset" in cresp.text.lower():
+                        c_cnt, c_hl = _extract_sitemap_count(cresp.text)
+                        sitemap_child_urls_override += c_cnt
+                        sitemap_child_hreflang = sitemap_child_hreflang or c_hl
+
     http_status = home_resp.status_code if home_resp is not None else None
     final_url = str(home_resp.url) if home_resp is not None else base_url
     html_text = home_resp.text[:350000] if (home_resp is not None and http_status == 200) else ""
@@ -396,6 +420,9 @@ async def audit_single_site(site: dict[str, Any]) -> dict[str, Any]:
         and ("<urlset" in sitemap_resp.text or "<sitemapindex" in sitemap_resp.text)
     )
     sitemap_urls, sitemap_has_hreflang = _extract_sitemap_count(sitemap_resp.text if has_sitemap else "")
+    if has_sitemap and sitemap_child_urls_override > 0:
+        sitemap_urls = sitemap_child_urls_override
+        sitemap_has_hreflang = sitemap_has_hreflang or sitemap_child_hreflang
 
     # llms.txt & llms-full.txt 分析
     has_llms = bool(

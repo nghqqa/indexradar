@@ -252,6 +252,33 @@ class TestSkillAudit(unittest.TestCase):
         self.assertTrue(res_cn["checks"]["sitemap_alt_used"])
         self.assertTrue(any("sitemap-index.xml" in i["title"] for i in res_cn["issues"]))
 
+    def test_sitemapindex_override_counts_child_urls(self):
+        sm_index = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            "<sitemap><loc>https://example.com/sitemap-0.xml</loc></sitemap>"
+            "</sitemapindex>"
+        )
+        res = audit_site.score_audit_payload(
+            domain="example.com",
+            url="https://example.com",
+            home=_resp(text=FULL_PASS_HTML, ms=120),
+            robots=_resp(text=FULL_PASS_ROBOTS),
+            sitemap=_resp(text=sm_index),
+            sitemap_alt_used=False,
+            llms=_resp(text=FULL_PASS_LLMS),
+            llms_full=_resp(text=FULL_PASS_LLMS_FULL),
+            md=_resp(text="# Example", headers={"content-type": "text/markdown; charset=utf-8"}),
+            ssl_days=90,
+            ssl_issuer="Let's Encrypt",
+            ssl_error=None,
+            sitemap_urls_override=120,
+            sitemap_has_hreflang_override=True,
+        )
+        self.assertEqual(res["sitemap_urls"], 120)
+        self.assertEqual(res["seo_score"], 50)
+        self.assertEqual(res["overall_score"], 100)
+
     def test_non_200_homepage_scores_zero(self):
         res = audit_site.score_audit_payload(
             domain="down.example.com",

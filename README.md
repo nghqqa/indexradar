@@ -213,4 +213,8 @@ See [`.env.example`](./.env.example) for the complete list of supported configur
 
 ## License
 
+## Commercial Audit & Done-For-You Setup
+
+IndexRadar is 100% MIT open-source and free to self-host. Need hands-on help auditing your site, shipping `llms.txt`/Schema/hreflang fixes, or deploying a private IndexRadar observatory + CI gate? See [Done-For-You SEO & GEO Services](https://radar.nghqqa.cn/#services) or email `hi@nghqqa.cn`.
+
 [MIT](./LICENSE) © 2026 [nghqqa](https://github.com/nghqqa)

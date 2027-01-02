@@ -177,4 +177,8 @@ python skills/indexradar-seo-geo-audit/scripts/audit_site.py https://example.com
 
 ## 开源协议
 
+## 商业体检与代部署支持
+
+IndexRadar 本身永久 MIT 开源免费。如果你的独立站、出海 SaaS 或外贸官网希望由我们直接落地 SEO/GEO 整改、配置 `llms.txt`/JSON-LD/爬虫雷达或私有部署 IndexRadar + CI 门禁，可查看 [专项体检与工程代改方案](https://radar.nghqqa.cn/zh/#services) 或联系 `hi@nghqqa.cn`。
+
 基于 [MIT License](./LICENSE) 开源 © 2026 [nghqqa](https://github.com/nghqqa)
