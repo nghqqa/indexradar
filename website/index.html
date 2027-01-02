@@ -26,7 +26,7 @@
   <meta name="twitter:image" content="https://radar.nghqqa.cn/assets/screenshots/overview.png" />
 
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%230071e3' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%231d1d1f' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%230071e3'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./assets/site.css?v=20270102" />
+  <link rel="stylesheet" href="./assets/site.css?v=20270102b" />
 
   <script type="application/ld+json">
   {
@@ -181,11 +181,28 @@
     <section class="hero sec-black glow-host">
       <div class="wrap">
         <h1 class="h-hero">See how search engines and AI crawl your sites.</h1>
-        <p class="sub">An open-source, self-hosted SEO &amp; GEO observatory. Audit 14 ranking &amp; AI-readiness signals, watch 30+ search &amp; LLM crawlers in real time, and unify Google Search Console, Bing Webmaster, IndexNow, and Baidu Push.</p>
+        <p class="sub">Audit 14 SEO &amp; GEO (AI Search) readiness signals in 5 seconds, watch 30+ search &amp; LLM crawlers in real time, and fix hidden blockers before competitors get cited by ChatGPT and Perplexity.</p>
+
+        <div id="scan" class="scan-wrap">
+          <form id="scan-form" class="scan-form" novalidate>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+            <input id="scan-url" class="scan-input" type="text" inputmode="url" autocomplete="url" placeholder="Enter your domain, e.g. yoursite.com" aria-label="Website domain to audit" required />
+            <button id="scan-btn" class="btn btn-primary" type="submit">Free 5s Scan</button>
+          </form>
+          <div class="scan-hint">
+            <span>No signup &middot; 14 live SEO &amp; GEO checks (<code>llms.txt</code>, JSON-LD, AI bots, SSR)</span>
+            <button type="button" class="scan-try" data-try-domain="radar.nghqqa.cn">Try radar.nghqqa.cn</button>
+          </div>
+          <div id="scan-error" class="scan-error" hidden role="alert"></div>
+        </div>
+        <div id="scan-result" class="scan-result" hidden aria-live="polite"></div>
+
         <div class="hero-cta">
-          <a class="btn btn-lg btn-primary" href="./demo/" data-umami-event="seo_cta_click" data-umami-event-cta="hero-demo">Try Live Demo</a>
-          <a class="tlink" href="#quickstart" data-umami-event="seo_cta_click" data-umami-event-cta="hero-quickstart">Deploy in 1 Minute</a>
-          <a class="tlink" href="https://github.com/nghqqa/indexradar" target="_blank" rel="noopener" data-umami-event="seo_cta_click" data-umami-event-cta="hero-github">View on GitHub</a>
+          <a class="btn btn-lg btn-ghost-dark" href="./demo/" data-umami-event="seo_cta_click" data-umami-event-cta="hero-demo">Open Static Live Demo</a>
+          <a class="tlink" href="#services" data-umami-event="seo_cta_click" data-umami-event-cta="hero-services">Done-For-You Fix ($399)</a>
+          <a class="tlink" href="#quickstart" data-umami-event="seo_cta_click" data-umami-event-cta="hero-quickstart">Self-Host Free (MIT)</a>
         </div>
         <div class="hero-facts num">
           <span><i></i>Built-in EN / 中文 UI</span>
@@ -355,8 +372,102 @@
       </div>
     </section>
 
-    <!-- 4. Quick Start (White) -->
-    <section id="quickstart" class="sec sec-white">
+    <!-- 4. Commercial Services (White) -->
+    <section id="services" class="sec sec-white">
+      <div class="wrap">
+        <header class="sec-head">
+          <h2 class="h-sec"><span>Want us to fix your site for you? </span><span class="t-soft">Done-for-you SEO &amp; GEO engineering.</span></h2>
+          <p class="sub" style="margin-top:12px">IndexRadar is 100% MIT open-source and free to self-host. If you'd rather ship product while we audit, implement, and verify your technical SEO &amp; AI search readiness, pick a fixed-scope package below.</p>
+        </header>
+
+        <div class="proof-strip num">
+          <div class="proof-item">
+            <strong>62 &rarr; 100 / 100</strong>
+            <span>Typical commercial SaaS baseline (GEO 18/50) vs our remediated benchmark</span>
+          </div>
+          <div class="proof-item">
+            <strong>9 / 9 Live Sites</strong>
+            <span>Verified in production at 96–100/100 with zero soft-404s or broken sitemaps</span>
+          </div>
+          <div class="proof-item">
+            <strong>48–72 Hours</strong>
+            <span>PR-ready fixes shipped directly to your repo or Nginx with verified re-audit</span>
+          </div>
+        </div>
+
+        <div class="service-grid">
+          <article class="service-card">
+            <div class="service-top">
+              <h3 class="h-card">Deep Audit &amp; Fix Blueprint</h3>
+              <span class="service-badge">Seed slot (3 left)</span>
+            </div>
+            <div class="service-price num">
+              <strong>$99</strong>
+              <del>$199</del>
+              <span class="service-eta">&middot; 24h delivery</span>
+            </div>
+            <p class="service-desc">For indie SaaS teams with engineers who want a clear, PR-ready backlog—not a generic automated PDF.</p>
+            <ul class="service-list">
+              <li>14-point SEO &amp; GEO baseline + 20 inner-page sitemap crawl</li>
+              <li>Head-to-head benchmark vs 2 direct competitors</li>
+              <li>Framework-specific code patches (Next.js, Astro, Nuxt, Vite, Nginx)</li>
+              <li>100% credited toward Implementation if upgraded within 7 days</li>
+            </ul>
+            <button type="button" class="btn btn-secondary service-cta" data-open-lead="audit" data-umami-event="seo_cta_click" data-umami-event-cta="service-audit-en">Book 24h Audit</button>
+          </article>
+
+          <article class="service-card is-featured">
+            <div class="service-top">
+              <h3 class="h-card">Done-For-You Remediation</h3>
+              <span class="service-badge">Most Popular &middot; Seed</span>
+            </div>
+            <div class="service-price num">
+              <strong>$399</strong>
+              <del>$799</del>
+              <span class="service-eta">&middot; 2–3 business days</span>
+            </div>
+            <p class="service-desc">We implement the fixes directly via PR or Nginx config and verify your live score hits 90–100/100.</p>
+            <ul class="service-list">
+              <li>Everything in Deep Audit &amp; Fix Blueprint</li>
+              <li><code>robots.txt</code> AI crawler rules, <code>llms.txt</code> &amp; <code>llms-full.txt</code></li>
+              <li>Schema.org JSON-LD (<code>Organization</code>, <code>SoftwareApplication</code>, <code>FAQPage</code>)</li>
+              <li>Canonical, <code>hreflang</code>, sitemap, Soft-404 fixes &amp; IndexNow push</li>
+              <li>Verified Before/After re-audit report (target 90–100/100)</li>
+            </ul>
+            <button type="button" class="btn btn-primary service-cta" data-open-lead="remediation" data-umami-event="seo_cta_click" data-umami-event-cta="service-impl-en">Request Remediation</button>
+          </article>
+
+          <article class="service-card">
+            <div class="service-top">
+              <h3 class="h-card">Full Fix + Private Radar</h3>
+              <span class="service-badge">Seed slot (3 left)</span>
+            </div>
+            <div class="service-price num">
+              <strong>$799</strong>
+              <del>$1,499</del>
+              <span class="service-eta">&middot; 3–5 business days</span>
+            </div>
+            <p class="service-desc">Replace $129–$295/mo monitoring SaaS with your own 55 MiB private SEO &amp; AI crawler console + CI gate.</p>
+            <ul class="service-list">
+              <li>Everything in Done-For-You Remediation</li>
+              <li>Private IndexRadar deploy on your VPS + Nginx 30+ AI bot radar</li>
+              <li>Google Search Console &amp; Bing Webmaster API + Slack/Discord digest</li>
+              <li>GitHub Actions PR SEO quality gate to prevent regressions</li>
+              <li>14-day post-launch support &amp; handover</li>
+            </ul>
+            <button type="button" class="btn btn-secondary service-cta" data-open-lead="full" data-umami-event="seo_cta_click" data-umami-event-cta="service-full-en">Book Full Setup</button>
+          </article>
+        </div>
+
+        <div class="service-note">
+          <span><strong>Zero-risk terms:</strong> Seed pricing applies to our first 3 clients (in exchange for an anonymized Before/After score case study). Implementation tiers are 50% upfront, 50% after verified re-audit.</span>
+          <a href="#scan" data-umami-event="seo_cta_click" data-umami-event-cta="service-free-check-en">Run a free 5s scan first &rsaquo;</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Quick Start (Gray) -->
+    <section id="quickstart" class="sec sec-gray">
       <div class="wrap">
         <header class="sec-head">
           <h2 class="h-sec"><span>One container. Fifty-five megabytes. </span><span class="t-soft">Up and running in a minute.</span></h2>
@@ -426,8 +537,8 @@ claude mcp add indexradar -s user -- uvx indexradar-mcp</code></pre>
       </div>
     </section>
 
-    <!-- 5. Guides & FAQ (Gray) -->
-    <section id="guides" class="sec sec-gray">
+    <!-- 6. Guides & FAQ (White) -->
+    <section id="guides" class="sec sec-white">
       <div class="wrap">
         <header class="sec-head">
           <h2 class="h-sec"><span>Field guides for modern indexing. </span><span class="t-soft">Practical setups for SEO and AI search.</span></h2>
@@ -491,85 +602,6 @@ claude mcp add indexradar -s user -- uvx indexradar-mcp</code></pre>
       </div>
     </section>
 
-    <!-- 6. Commercial Services (White) -->
-    <section id="services" class="sec sec-white">
-      <div class="wrap">
-        <header class="sec-head">
-          <h2 class="h-sec"><span>Want us to fix your site for you? </span><span class="t-soft">Done-for-you SEO &amp; GEO engineering.</span></h2>
-          <p class="sub" style="margin-top:12px">IndexRadar is 100% MIT open-source and free to self-host. If you'd rather ship product while we audit, implement, and verify your technical SEO &amp; AI search readiness, pick a fixed-scope package below.</p>
-        </header>
-
-        <div class="service-grid">
-          <article class="service-card">
-            <div class="service-top">
-              <h3 class="h-card">Deep Audit &amp; Fix Blueprint</h3>
-              <span class="service-badge">Seed slot (3 left)</span>
-            </div>
-            <div class="service-price num">
-              <strong>$99</strong>
-              <del>$199</del>
-              <span class="service-eta">&middot; 24h delivery</span>
-            </div>
-            <p class="service-desc">For indie SaaS teams with engineers who want a clear, PR-ready backlog—not a generic automated PDF.</p>
-            <ul class="service-list">
-              <li>14-point SEO &amp; GEO baseline + 20 inner-page sitemap crawl</li>
-              <li>Head-to-head benchmark vs 2 direct competitors</li>
-              <li>Framework-specific code patches (Next.js, Astro, Nuxt, Vite, Nginx)</li>
-              <li>100% credited toward Implementation if upgraded within 7 days</li>
-            </ul>
-            <a class="btn btn-secondary service-cta" href="mailto:hi@nghqqa.cn?subject=IndexRadar%20Deep%20Audit%20(%2499%20Seed%20Slot)&amp;body=Site%20URL%3A%20https%3A%2F%2F%0AStack%20(Next.js%2FAstro%2FNginx%2Fetc.)%3A%20%0ACompetitors%20(optional)%3A%20" data-umami-event="seo_cta_click" data-umami-event-cta="service-audit-en">Book 24h Audit</a>
-          </article>
-
-          <article class="service-card is-featured">
-            <div class="service-top">
-              <h3 class="h-card">Done-For-You Remediation</h3>
-              <span class="service-badge">Most Popular &middot; Seed</span>
-            </div>
-            <div class="service-price num">
-              <strong>$399</strong>
-              <del>$799</del>
-              <span class="service-eta">&middot; 2–3 business days</span>
-            </div>
-            <p class="service-desc">We implement the fixes directly via PR or Nginx config and verify your live score hits 90–100/100.</p>
-            <ul class="service-list">
-              <li>Everything in Deep Audit &amp; Fix Blueprint</li>
-              <li><code>robots.txt</code> AI crawler rules, <code>llms.txt</code> &amp; <code>llms-full.txt</code></li>
-              <li>Schema.org JSON-LD (<code>Organization</code>, <code>SoftwareApplication</code>, <code>FAQPage</code>)</li>
-              <li>Canonical, <code>hreflang</code>, sitemap, Soft-404 fixes &amp; IndexNow push</li>
-              <li>Verified Before/After re-audit report (target 90–100/100)</li>
-            </ul>
-            <a class="btn btn-primary service-cta" href="mailto:hi@nghqqa.cn?subject=IndexRadar%20Done-For-You%20Fix%20(%24399%20Seed%20Slot)&amp;body=Site%20URL%3A%20https%3A%2F%2F%0AStack%20%2F%20Hosting%3A%20%0AGoal%20%2F%20Notes%3A%20" data-umami-event="seo_cta_click" data-umami-event-cta="service-impl-en">Request Remediation</a>
-          </article>
-
-          <article class="service-card">
-            <div class="service-top">
-              <h3 class="h-card">Full Fix + Private Radar</h3>
-              <span class="service-badge">Seed slot (3 left)</span>
-            </div>
-            <div class="service-price num">
-              <strong>$799</strong>
-              <del>$1,499</del>
-              <span class="service-eta">&middot; 3–5 business days</span>
-            </div>
-            <p class="service-desc">Replace $129–$295/mo monitoring SaaS with your own 55 MiB private SEO &amp; AI crawler console + CI gate.</p>
-            <ul class="service-list">
-              <li>Everything in Done-For-You Remediation</li>
-              <li>Private IndexRadar deploy on your VPS + Nginx 30+ AI bot radar</li>
-              <li>Google Search Console &amp; Bing Webmaster API + Slack/Discord digest</li>
-              <li>GitHub Actions PR SEO quality gate to prevent regressions</li>
-              <li>14-day post-launch support &amp; handover</li>
-            </ul>
-            <a class="btn btn-secondary service-cta" href="mailto:hi@nghqqa.cn?subject=IndexRadar%20Full%20Fix%20%2B%20Private%20Setup%20(%24799%20Seed)&amp;body=Site%20URL(s)%3A%20https%3A%2F%2F%0AVPS%20%2F%20Stack%3A%20%0ANotes%3A%20" data-umami-event="seo_cta_click" data-umami-event-cta="service-full-en">Book Full Setup</a>
-          </article>
-        </div>
-
-        <div class="service-note">
-          <span><strong>Zero-risk terms:</strong> Seed pricing applies to our first 3 clients (in exchange for an anonymized Before/After score case study). Implementation tiers are 50% upfront, 50% after verified re-audit.</span>
-          <a href="mailto:hi@nghqqa.cn?subject=Free%20Quick%20SEO%2FGEO%20Score%20Check&amp;body=Site%20URL%3A%20https%3A%2F%2F" data-umami-event="seo_cta_click" data-umami-event-cta="service-free-check-en">Email hi@nghqqa.cn for a quick baseline score &rsaquo;</a>
-        </div>
-      </div>
-    </section>
-
     <!-- 7. Footer CTA (Black) -->
     <footer class="sec-black site-footer">
       <div class="wrap">
@@ -599,6 +631,45 @@ claude mcp add indexradar -s user -- uvx indexradar-mcp</code></pre>
     </footer>
   </main>
 
-  <script src="./assets/site.js" defer></script>
+  <div id="lead-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="lead-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="lead-modal-title">Book SEO &amp; GEO Service</h3>
+          <p>We reply within 12 hours with scope, timeline, and direct invoice link.</p>
+        </div>
+        <button type="button" class="scan-close" data-close-lead aria-label="Close">&times;</button>
+      </div>
+      <form id="lead-form" class="modal-form">
+        <div class="field-row">
+          <label for="lead-tier">Package</label>
+          <select id="lead-tier" name="tier">
+            <option value="audit">Deep Audit &amp; Fix Blueprint — $99 Seed (24h)</option>
+            <option value="remediation" selected>Done-For-You Remediation — $399 Seed (2–3d)</option>
+            <option value="full">Full Fix + Private Radar — $799 Seed (3–5d)</option>
+            <option value="free_check">Free Quick Consultation</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label for="lead-domain">Target Website URL</label>
+          <input id="lead-domain" name="domain" type="text" placeholder="e.g. yoursite.com" required />
+        </div>
+        <div class="field-row">
+          <label for="lead-contact">Email / WeChat / Telegram</label>
+          <input id="lead-contact" name="contact" type="text" placeholder="you@company.com or @handle" required />
+        </div>
+        <div class="field-row">
+          <label for="lead-notes">Stack &amp; Goal (optional)</label>
+          <textarea id="lead-notes" name="notes" rows="3" placeholder="e.g. Next.js on Vercel, want to fix GEO score &amp; llms.txt"></textarea>
+        </div>
+        <input id="lead-hp" class="hp-field" type="text" name="hp" tabindex="-1" autocomplete="off" />
+        <div id="lead-status" class="modal-status" hidden></div>
+        <button id="lead-submit" type="submit" class="btn btn-primary" style="width:100%">Submit Request</button>
+      </form>
+      <div class="modal-foot">Prefer email? Write directly to <a href="mailto:hi@nghqqa.cn">hi@nghqqa.cn</a></div>
+    </div>
+  </div>
+
+  <script src="./assets/site.js?v=20270102b" defer></script>
 </body>
 </html>

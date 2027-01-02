@@ -215,6 +215,23 @@ CREATE TABLE IF NOT EXISTS sc_index_snapshots (
     sitemaps JSONB NOT NULL DEFAULT '[]'::jsonb,
     PRIMARY KEY (provider, domain)
 );
+
+CREATE TABLE IF NOT EXISTS service_leads (
+    id BIGSERIAL PRIMARY KEY,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    domain TEXT NOT NULL,
+    contact TEXT NOT NULL,
+    tier TEXT NOT NULL DEFAULT 'remediation',
+    lang TEXT NOT NULL DEFAULT 'en',
+    notes TEXT DEFAULT '',
+    audit_score INTEGER,
+    seo_score INTEGER,
+    geo_score INTEGER,
+    client_ip TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'new'
+);
+
+CREATE INDEX IF NOT EXISTS idx_service_leads_created ON service_leads (created_at DESC);
 """
 
 

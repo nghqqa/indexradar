@@ -274,8 +274,8 @@ async def _fetch(client: httpx.AsyncClient, url: str, extra_headers: dict | None
         return None, ms, str(exc)
 
 
-async def audit_single_site(site: dict[str, Any]) -> dict[str, Any]:
-    """对单个站点执行健康 + SEO + GEO 14 项深度体检并入库。"""
+async def audit_single_site(site: dict[str, Any], *, persist: bool = True) -> dict[str, Any]:
+    """对单个站点执行健康 + SEO + GEO 14 项深度体检；persist=False 用于公开只读体检不写库。"""
     domain = site["domain"].strip().lower()
     base_url = f"https://{domain}"
     timeout = httpx.Timeout(AUDIT_TIMEOUT_SECONDS, connect=6.0)
@@ -663,6 +663,32 @@ async def audit_single_site(site: dict[str, Any]) -> dict[str, Any]:
         "sitemap_has_hreflang": sitemap_has_hreflang,
         "server_header": home_resp.headers.get("server", "") if home_resp is not None else "",
     }
+
+    if not persist:
+        _trim_memory()
+        return {
+            "domain": domain,
+            "site_type": site.get("site_type", "public"),
+            "http_status": http_status,
+            "final_url": final_url,
+            "ttfb_ms": home_ms,
+            "ssl_days_left": ssl_days,
+            "ssl_issuer": ssl_issuer,
+            "overall_score": overall_score,
+            "seo_score": seo_score,
+            "geo_score": geo_score,
+            "text_length": visible_text_len,
+            "sitemap_urls": sitemap_urls,
+            "hreflang_count": len(hreflangs),
+            "has_robots": has_robots,
+            "has_sitemap": has_sitemap,
+            "has_llms": has_llms,
+            "has_llms_full": has_llms_full,
+            "supports_markdown": supports_markdown,
+            "checks": checks_payload,
+            "issues": issues,
+            "error_message": home_err,
+        }
 
     with get_seo_conn() as conn:
         row = conn.execute(

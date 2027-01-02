@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from pydantic import BaseModel, Field
 
+import public_funnel
 from auditor import (
     audit_all_sites,
     audit_single_site,
@@ -457,6 +458,10 @@ class SiteUpdatePayload(BaseModel):
 @app.get("/api/health")
 async def health():
     return {"ok": True, "service": APP_NAME, "time": datetime.datetime.now().isoformat()}
+
+
+app.include_router(public_funnel.router)
+public_funnel.register_admin_lead_routes(app, require_auth)
 
 
 @app.get("/api/auth/status")

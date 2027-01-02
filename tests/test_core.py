@@ -286,6 +286,58 @@ class TestCoreLogic(unittest.TestCase):
         self.assertIsNone(growth_service.parse_baidu_quota_remaining("ReadTimeout", False))
         self.assertIsNone(growth_service.parse_baidu_quota_remaining("", False))
 
+    def test_public_funnel_domain_rate_limit_and_formatting(self):
+        import public_funnel
+
+        self.assertEqual(public_funnel.normalize_public_domain("https://Example.COM/path?q=1", resolve_dns=False), "example.com")
+        for bad in ("localhost", "127.0.0.1", "foo.internal", "not a domain"):
+            with self.assertRaises(HTTPException):
+                public_funnel.normalize_public_domain(bad, resolve_dns=False)
+
+        bucket = {}
+        public_funnel._check_rate_limit(bucket, "203.0.113.1", 60.0, 2, "limit", now=100.0)
+        public_funnel._check_rate_limit(bucket, "203.0.113.1", 60.0, 2, "limit", now=110.0)
+        with self.assertRaises(HTTPException) as ctx:
+            public_funnel._check_rate_limit(bucket, "203.0.113.1", 60.0, 2, "limit", now=120.0)
+        self.assertEqual(ctx.exception.status_code, 429)
+        public_funnel._check_rate_limit(bucket, "203.0.113.1", 60.0, 2, "limit", now=170.0)
+
+        sample_raw = {
+            "domain": "demo.example.com",
+            "http_status": 200,
+            "final_url": "https://demo.example.com/",
+            "ttfb_ms": 210,
+            "ssl_days_left": 80,
+            "overall_score": 62,
+            "seo_score": 44,
+            "geo_score": 18,
+            "text_length": 400,
+            "sitemap_urls": 5,
+            "hreflang_count": 0,
+            "has_robots": True,
+            "has_sitemap": True,
+            "has_llms": False,
+            "has_llms_full": False,
+            "supports_markdown": False,
+            "checks": {
+                "title": "Demo",
+                "description": "",
+                "canonical": "",
+                "h1_list": [],
+                "og_count": 0,
+                "json_ld_types": [],
+                "robots": {"explicit_ai_allow": 0, "blocked_ai_bots": ["GPTBot"]},
+                "sitemap_has_hreflang": False,
+            },
+            "issues": [{"priority": "P0", "category": "geo", "title": "缺失 /llms.txt", "detail": "详情"}],
+        }
+        en_out = public_funnel.format_public_audit_response(sample_raw, lang="en", region_focus="global")
+        self.assertEqual(en_out["recommended_tier"], "remediation")
+        self.assertGreaterEqual(en_out["p0_count"], 3)
+        self.assertTrue(any("llms.txt" in i["title"] for i in en_out["issues"]))
+        zh_out = public_funnel.format_public_audit_response(sample_raw, lang="zh", region_focus="cn")
+        self.assertTrue(any("缺失 /llms.txt" in i["title"] for i in zh_out["issues"]))
+
 
 if __name__ == "__main__":
     unittest.main()
