@@ -35,7 +35,7 @@ _audit_cache: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
 
 _RESERVED_SUFFIXES = (".local", ".localhost", ".internal", ".lan", ".home.arpa")
 _VALID_TIERS = {
-    "audit": ("Deep Audit & Fix Blueprint ($99 Seed)", "深度体检 + 修复清单 (¥299 种子价)"),
+    "audit": ("GEO Quick-Fix File Pack ($49 Seed)", "GEO 急救成品代码包 (¥99 种子价)"),
     "remediation": ("Done-For-You Remediation ($399 Seed)", "一站式 SEO+GEO 代改 (¥1,499 种子价)"),
     "full": ("Full Fix + Private Radar ($799 Seed)", "全栈整改 + 私有监控看板 (¥2,999 种子价)"),
     "free_check": ("Free Quick Consultation", "免费基线评估咨询"),

@@ -250,7 +250,7 @@
           ? "部署私有监控看板 (¥2,999)"
           : "Book Private Radar Setup ($799)";
     const primaryTier = score < 95 ? "remediation" : "full";
-    const secondaryBtnLabel = isZh ? "预约 ¥299 深度代码清单" : "24h Fix Blueprint ($99)";
+    const secondaryBtnLabel = isZh ? "¥99 拿 4 件套成品代码包" : "4 Ready-to-Paste Files ($49)";
 
     scanResult.innerHTML = `
       <div class="scan-res-head">
