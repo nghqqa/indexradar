@@ -342,6 +342,246 @@ async def logout(response: Response):
 
 
 # ---------- 核心聚合总览 ----------
+_SCANNER_ERROR_PATH_RE = re.compile(
+    r"(\.php(\b|/|$)|/wp-|/\.env|/\.git|/config\.ya?ml|/cgi-bin|/phpmyadmin|/adminer)",
+    re.IGNORECASE,
+)
+
+
+def _build_weekly_top_actions(
+    owned_sites: list[dict[str, Any]],
+    sc_queries: list[dict[str, Any]],
+    sc_snapshots: list[dict[str, Any]],
+    bot_error_paths: list[dict[str, Any]],
+    unmatched_vis: list[dict[str, Any]],
+    limit: int = 3,
+) -> list[dict[str, Any]]:
+    """Build a deterministic, diverse Weekly Top-N action list across all telemetry signals."""
+    candidates: list[dict[str, Any]] = []
+    site_by_dom = {s["domain"]: s for s in owned_sites}
+
+    # 1. Audit blockers (downtime / expiring SSL / P0-P1 audit issues)
+    for s in owned_sites:
+        dom = s["domain"]
+        sid = s.get("id")
+        http_st = s.get("http_status")
+        ssl_days = s.get("ssl_days_left")
+        if http_st is not None and http_st != 200:
+            candidates.append(
+                {
+                    "id": f"audit_blocker:{dom}:http",
+                    "kind": "audit_blocker",
+                    "priority": "P0",
+                    "impact_score": 100,
+                    "domain": dom,
+                    "site_id": sid,
+                    "target_tab": "site-drawer",
+                    "metric_en": f"HTTP {http_st}",
+                    "metric_zh": f"HTTP {http_st}",
+                    "title_en": f"Restore homepage availability ({dom})",
+                    "title_zh": f"优先恢复首页可访问性（{dom}）",
+                    "detail_en": f"Latest check returned HTTP {http_st}. Inspect origin/Nginx health and re-audit immediately.",
+                    "detail_zh": f"最近巡检返回 HTTP {http_st}，请立即排查源站与 Nginx 反代状态并复测。",
+                }
+            )
+            continue
+        if ssl_days is not None and ssl_days <= 14:
+            candidates.append(
+                {
+                    "id": f"audit_blocker:{dom}:ssl",
+                    "kind": "audit_blocker",
+                    "priority": "P0",
+                    "impact_score": 96,
+                    "domain": dom,
+                    "site_id": sid,
+                    "target_tab": "site-drawer",
+                    "metric_en": f"SSL {ssl_days}d left",
+                    "metric_zh": f"SSL 剩 {ssl_days} 天",
+                    "title_en": f"Renew SSL certificate soon ({dom})",
+                    "title_zh": f"尽快续期 SSL 证书（{dom}）",
+                    "detail_en": f"Certificate expires in {ssl_days} days. Verify acme.sh / certbot auto-renewal and reload Nginx.",
+                    "detail_zh": f"证书仅剩 {ssl_days} 天到期，请检查 acme.sh / certbot 自动续期并重载 Nginx。",
+                }
+            )
+        for iss in s.get("issues") or []:
+            prio = iss.get("priority")
+            if prio in ("P0", "P1"):
+                candidates.append(
+                    {
+                        "id": f"audit_blocker:{dom}:{iss.get('title', '')[:32]}",
+                        "kind": "audit_blocker",
+                        "priority": prio,
+                        "impact_score": 94 if prio == "P0" else 82,
+                        "domain": dom,
+                        "site_id": sid,
+                        "target_tab": "site-drawer",
+                        "metric_en": f"Score {s.get('overall_score', 0)}/100",
+                        "metric_zh": f"评分 {s.get('overall_score', 0)}/100",
+                        "title_en": iss.get("title") or f"Fix {prio} SEO/GEO blocker",
+                        "title_zh": iss.get("title") or f"修复 {prio} 级 SEO/GEO 短板",
+                        "detail_en": iss.get("detail") or "Open site diagnostics to resolve this blocker.",
+                        "detail_zh": iss.get("detail") or "打开站点诊断工作台按建议修复。",
+                    }
+                )
+                break
+
+    # 2. Search Console quick-win CTR / Page 1-2 queries
+    for q in sc_queries:
+        imps = int(q.get("impressions") or 0)
+        clicks = int(q.get("clicks") or 0)
+        ctr = float(q.get("ctr") or 0.0)
+        pos = float(q.get("avg_position") or 0.0)
+        query_txt = (q.get("query") or "").strip()
+        dom = (q.get("domain") or "").strip()
+        prov = (q.get("provider") or "gsc").upper()
+        if not query_txt or imps < 5:
+            continue
+        is_primary = imps >= 10 and ((0 < pos <= 20) or ctr < 0.035) and ctr < 0.05
+        is_zero_click_win = imps >= 5 and clicks == 0 and (0 < pos <= 20)
+        if not (is_primary or is_zero_click_win):
+            continue
+        impact = 78 + min(14, imps // 10) + (6 if clicks == 0 else 0)
+        pos_str = f"#{pos:.1f}" if pos > 0 else "—"
+        ctr_pct = f"{ctr * 100:.1f}%"
+        candidates.append(
+            {
+                "id": f"ctr_opportunity:{dom}:{query_txt}",
+                "kind": "ctr_opportunity",
+                "priority": "P1",
+                "impact_score": impact,
+                "domain": dom,
+                "site_id": (site_by_dom.get(dom) or {}).get("id"),
+                "target_tab": "search-console",
+                "metric_en": f"{imps} imps · {clicks} clicks · {pos_str}",
+                "metric_zh": f"{imps} 曝光 · {clicks} 点击 · 排名 {pos_str}",
+                "title_en": f'Capture clicks for "{query_txt}" ({prov})',
+                "title_zh": f'优化高曝光词「{query_txt}」点击率（{prov}）',
+                "detail_en": f"Already ranking {pos_str} with CTR {ctr_pct}. Sharpen <title>, meta description, H1, and add a targeted FAQ answer.",
+                "detail_zh": f"当前平均排名 {pos_str}、点击率 {ctr_pct}，建议针对该词优化 Title、首屏 H1 与 FAQ 问答以承接点击。",
+            }
+        )
+
+    # 3. Crawled-by-bots yet zero-indexed or crawl-error gap
+    snap_by_dom: dict[str, dict[str, Any]] = {}
+    for sn in sc_snapshots:
+        dom = (sn.get("domain") or "").strip()
+        if dom not in site_by_dom:
+            continue
+        prev = snap_by_dom.get(dom)
+        if prev is None or sn.get("provider") == "bing":
+            snap_by_dom[dom] = sn
+
+    for dom, sn in snap_by_dom.items():
+        s = site_by_dom[dom]
+        in_idx = int(sn.get("in_index") or 0)
+        crawl_errs = int(sn.get("crawl_errors") or 0)
+        bot_hits = int(s.get("bot_hits") or 0)
+        sm_urls = int(s.get("sitemap_urls") or 0)
+        if sm_urls < 1:
+            continue
+        if in_idx == 0 and (bot_hits >= 5 or crawl_errs > 0):
+            impact = 76 + (5 if crawl_errs > 0 else 0) + min(8, bot_hits // 20)
+            err_note_en = f", {crawl_errs} crawl errors" if crawl_errs > 0 else ""
+            err_note_zh = f"、{crawl_errs} 个抓取错误" if crawl_errs > 0 else ""
+            candidates.append(
+                {
+                    "id": f"index_gap:{dom}",
+                    "kind": "index_gap",
+                    "priority": "P1",
+                    "impact_score": impact,
+                    "domain": dom,
+                    "site_id": s.get("id"),
+                    "target_tab": "growth",
+                    "metric_en": f"0 indexed · {bot_hits} crawls{err_note_en}",
+                    "metric_zh": f"收录 0 · 抓取 {bot_hits}{err_note_zh}",
+                    "title_en": f"Unblock indexing for {dom}",
+                    "title_zh": f"推进 {dom} 破零收录",
+                    "detail_en": f"Sitemap exposes {sm_urls} URLs and bots are crawling, yet Bing index is still 0. Trigger IndexNow/Baidu push and add cross-site links.",
+                    "detail_zh": f"Sitemap 含 {sm_urls} 个页面且已有爬虫访问，但 Bing 收录仍为 0；建议补充主站内链并触发 IndexNow/百度推送。",
+                }
+            )
+
+    # 4. Real non-scanner crawler 4xx/5xx error paths (7d)
+    for row in bot_error_paths:
+        dom = (row.get("domain") or "").strip()
+        path = (row.get("path") or "").strip()
+        errs = int(row.get("error_hits") or 0)
+        if dom not in site_by_dom or errs < 2 or not path:
+            continue
+        if _SCANNER_ERROR_PATH_RE.search(path):
+            continue
+        impact = 73 + min(12, errs * 2)
+        candidates.append(
+            {
+                "id": f"bot_error:{dom}:{path}",
+                "kind": "bot_error",
+                "priority": "P1" if errs >= 4 else "P2",
+                "impact_score": impact,
+                "domain": dom,
+                "site_id": site_by_dom[dom].get("id"),
+                "target_tab": "bots",
+                "metric_en": f"{errs} bot errors (7d)",
+                "metric_zh": f"近 7 天 {errs} 次爬虫异常",
+                "title_en": f"Fix crawler errors on {path}",
+                "title_zh": f"排查爬虫高频报错路径 {path}",
+                "detail_en": f"Search/AI bots hit {errs} errors on {dom}{path} in the last 7 days. Fix the response, add a 301 redirect, or block template noise in robots.txt.",
+                "detail_zh": f"近 7 天搜索/AI 爬虫访问 {dom}{path} 触发 {errs} 次 4xx/5xx；建议修复响应、补 301 重定向或在 robots.txt 拦截噪音路径。",
+            }
+        )
+
+    # 5. Unmatched GEO / AI citation queries
+    unmatched_by_dom: dict[str, list[dict[str, Any]]] = {}
+    for row in unmatched_vis:
+        dom = (row.get("domain") or "").strip()
+        if dom in site_by_dom:
+            unmatched_by_dom.setdefault(dom, []).append(row)
+
+    for dom, rows in unmatched_by_dom.items():
+        sample_q = (rows[0].get("query") or "").strip()
+        cnt = len(rows)
+        impact = 66 + min(8, cnt * 2)
+        candidates.append(
+            {
+                "id": f"citation_gap:{dom}",
+                "kind": "citation_gap",
+                "priority": "P2",
+                "impact_score": impact,
+                "domain": dom,
+                "site_id": site_by_dom[dom].get("id"),
+                "target_tab": "growth",
+                "metric_en": f"{cnt} uncited queries",
+                "metric_zh": f"{cnt} 个核心词未被引用",
+                "title_en": f"Improve AI citation coverage ({dom})",
+                "title_zh": f"补强 {dom} 的 AI 答案引用",
+                "detail_en": f'"{sample_q}" is not yet cited by AI/Bing probes. Add clear entity summary, comparison section, and FAQPage JSON-LD.',
+                "detail_zh": f"核心词「{sample_q}」尚未在 AI/Bing 探测中被引用，建议补充实体定义、竞品对比块与 FAQPage 结构化数据。",
+            }
+        )
+
+    candidates.sort(key=lambda x: (-x["impact_score"], 0 if x["priority"] == "P0" else (1 if x["priority"] == "P1" else 2), x["domain"], x["id"]))
+
+    # Diversity selection: Pass 1 prefers distinct action kinds, Pass 2 fills remaining slots
+    selected: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    seen_kinds: set[str] = set()
+    for c in candidates:
+        if len(selected) >= limit:
+            break
+        if c["kind"] not in seen_kinds:
+            selected.append(c)
+            seen_ids.add(c["id"])
+            seen_kinds.add(c["kind"])
+
+    for c in candidates:
+        if len(selected) >= limit:
+            break
+        if c["id"] not in seen_ids:
+            selected.append(c)
+            seen_ids.add(c["id"])
+
+    return selected
+
+
 @app.get("/api/overview", dependencies=[Depends(require_auth)])
 async def get_overview(days: int = Query(7, ge=1, le=90)):
     with get_seo_conn() as conn:
@@ -425,6 +665,51 @@ async def get_overview(days: int = Query(7, ge=1, le=90)):
             (days,),
         ).fetchall()
 
+        sc_queries_for_actions = conn.execute(
+            """
+            SELECT provider, domain, query, clicks, impressions, ctr, avg_position
+            FROM sc_query_stats
+            WHERE impressions >= 5
+            ORDER BY impressions DESC
+            LIMIT 40
+            """
+        ).fetchall()
+
+        sc_snapshots_for_actions = conn.execute(
+            """
+            SELECT provider, domain, in_index, crawled_pages, crawl_errors
+            FROM sc_index_snapshots
+            """
+        ).fetchall()
+
+        bot_error_paths_7d = conn.execute(
+            """
+            SELECT domain, path, COALESCE(SUM(error_hits), 0)::int AS error_hits
+            FROM bot_top_paths
+            WHERE day_bucket >= CURRENT_DATE - INTERVAL '7 days' AND error_hits > 0
+            GROUP BY domain, path
+            ORDER BY error_hits DESC
+            LIMIT 30
+            """
+        ).fetchall()
+
+        unmatched_vis_rows = conn.execute(
+            """
+            SELECT q.domain, q.query, q.intent_type, c.engine
+            FROM visibility_queries q
+            JOIN managed_sites s ON s.domain = q.domain AND s.site_type = 'owned' AND s.enabled = TRUE
+            JOIN LATERAL (
+                SELECT engine, matched FROM visibility_checks
+                WHERE query_id = q.id
+                ORDER BY checked_at DESC
+                LIMIT 1
+            ) c ON TRUE
+            WHERE q.enabled = TRUE AND c.matched = FALSE
+            ORDER BY CASE WHEN q.intent_type = 'brand' THEN 0 ELSE 1 END, q.id ASC
+            LIMIT 30
+            """
+        ).fetchall()
+
     umami_data = await asyncio.to_thread(get_umami_overview, days, "all")
     umami_map = {row["domain"]: row for row in umami_data["by_site"]}
     bot_dom_map = {row["domain"]: row for row in bot_by_domain}
@@ -469,6 +754,15 @@ async def get_overview(days: int = Query(7, ge=1, le=90)):
                     all_p0_issues.append({"domain": s["domain"], "site_name": s["name"], **iss})
 
     all_p0_issues.sort(key=lambda x: (0 if x["priority"] == "P0" else 1, x["domain"]))
+    enriched_owned = [s for s in enriched_sites if s["site_type"] == "owned" and s["enabled"]]
+    weekly_actions = _build_weekly_top_actions(
+        owned_sites=enriched_owned,
+        sc_queries=sc_queries_for_actions,
+        sc_snapshots=sc_snapshots_for_actions,
+        bot_error_paths=bot_error_paths_7d,
+        unmatched_vis=unmatched_vis_rows,
+        limit=3,
+    )
 
     return {
         "days": days,
@@ -491,6 +785,7 @@ async def get_overview(days: int = Query(7, ge=1, le=90)):
         },
         "sites": enriched_sites,
         "priority_actions": all_p0_issues[:24],
+        "weekly_actions": weekly_actions,
         "traffic_trend": umami_data["trend"],
         "bot_trend": [
             {

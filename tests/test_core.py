@@ -195,6 +195,35 @@ class TestCoreLogic(unittest.TestCase):
         self.assertGreaterEqual(logging.getLogger("httpx").level, logging.WARNING)
         self.assertGreaterEqual(logging.getLogger("httpcore").level, logging.WARNING)
 
+    def test_weekly_top_actions_ranking_and_diversity(self):
+        owned_sites = [
+            {"id": 1, "domain": "alpha.example.com", "http_status": 200, "ssl_days_left": 60, "overall_score": 100, "bot_hits": 45, "sitemap_urls": 20, "issues": []},
+            {"id": 2, "domain": "beta.example.com", "http_status": 200, "ssl_days_left": 55, "overall_score": 96, "bot_hits": 30, "sitemap_urls": 15, "issues": []},
+        ]
+        sc_queries = [
+            {"provider": "bing", "domain": "alpha.example.com", "query": "fast cli tool", "clicks": 0, "impressions": 49, "ctr": 0.0, "avg_position": 9.0},
+            {"provider": "bing", "domain": "alpha.example.com", "query": "cli download", "clicks": 0, "impressions": 31, "ctr": 0.0, "avg_position": 7.2},
+        ]
+        sc_snapshots = [
+            {"provider": "bing", "domain": "beta.example.com", "in_index": 0, "crawled_pages": 2, "crawl_errors": 1},
+        ]
+        bot_error_paths = [
+            {"domain": "alpha.example.com", "path": "/wp-config.php", "error_hits": 9},
+            {"domain": "alpha.example.com", "path": "/docs/old-page", "error_hits": 4},
+        ]
+        unmatched_vis = [
+            {"domain": "beta.example.com", "query": "Beta CLI review", "intent_type": "brand", "engine": "ai_llm"},
+        ]
+        top3 = app_main._build_weekly_top_actions(owned_sites, sc_queries, sc_snapshots, bot_error_paths, unmatched_vis, limit=3)
+        self.assertEqual(len(top3), 3)
+        # Diverse action kinds across Top 3 and scanner path /wp-config.php filtered out
+        kinds = [a["kind"] for a in top3]
+        self.assertEqual(kinds, ["ctr_opportunity", "index_gap", "bot_error"])
+        self.assertNotIn("wp-config.php", str(top3))
+        for item in top3:
+            self.assertTrue(item["title_en"] and item["title_zh"])
+            self.assertTrue(item["detail_en"] and item["detail_zh"])
+
 
 if __name__ == "__main__":
     unittest.main()

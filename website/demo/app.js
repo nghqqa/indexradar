@@ -360,6 +360,48 @@ function renderOverview(data) {
     });
   }
 
+  // Weekly Top 3 Actions
+  const weekly = data.weekly_actions || [];
+  const wBadge = $("#weekly-actions-badge");
+  const wGrid = $("#weekly-actions-grid");
+  if (wBadge) wBadge.textContent = t("ov.weeklyTopN", { n: weekly.length });
+  if (wGrid) {
+    if (!weekly.length) {
+      wGrid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">${esc(t("ov.weeklyEmpty"))}</div>`;
+    } else {
+      const zh = isZh();
+      wGrid.innerHTML = weekly
+        .map((a, idx) => {
+          const prioCls = a.priority === "P0" ? "pill-err" : a.priority === "P1" ? "pill-warn" : "pill-blue";
+          const title = zh ? a.title_zh || a.title_en : a.title_en || a.title_zh;
+          const detail = zh ? a.detail_zh || a.detail_en : a.detail_en || a.detail_zh;
+          const metric = zh ? a.metric_zh || a.metric_en : a.metric_en || a.metric_zh;
+          const kindLabel = t(`ov.weeklyKind.${a.kind}`);
+          const ctaLabel = t(`ov.weeklyCta.${a.target_tab || "growth"}`);
+          const btnAttr =
+            a.target_tab === "site-drawer" && a.site_id
+              ? `data-open-site="${a.site_id}"`
+              : `data-jump-tab="${esc(a.target_tab || "growth")}"`;
+          return `
+          <div class="weekly-card">
+            <div class="weekly-top">
+              <span class="weekly-rank num">#${idx + 1}</span>
+              <span class="pill ${prioCls}">${esc(a.priority)}</span>
+              <span class="weekly-kind">${esc(kindLabel)}</span>
+              <span class="weekly-dom mono">${esc(a.domain)}</span>
+            </div>
+            <div class="weekly-title">${esc(title)}</div>
+            <div class="weekly-detail">${esc(detail)}</div>
+            <div class="weekly-foot">
+              <span class="weekly-metric num">${esc(metric)}</span>
+              <button class="btn btn-secondary btn-xs" ${btnAttr}>${esc(ctaLabel)}</button>
+            </div>
+          </div>`;
+        })
+        .join("");
+    }
+  }
+
   // Priority Action Radar
   const actions = data.priority_actions || [];
   $("#priority-count").textContent = t("ov.countItems", { n: actions.length });
@@ -1003,9 +1045,14 @@ function renderSearchConsole(data) {
   const idxRows = [];
   (data.index_snapshots || []).forEach((sn) => {
     if (sn.provider === "bing") {
+      const smList = Array.isArray(sn.sitemaps) ? sn.sitemaps : [];
+      const smTotal = smList.reduce((acc, f) => acc + Number(f.submitted || 0), 0);
+      const smBadge = smList.length
+        ? ` <span class="pill pill-info" title="${esc(smList.map((f) => `${f.path} (${f.status})`).join("\n"))}">Sitemap ${smTotal || smList.length}</span>`
+        : "";
       idxRows.push(`<tr>
         <td>${provPill("bing")}</td>
-        <td class="mono">${esc(sn.domain)}</td>
+        <td class="mono">${esc(sn.domain)}${smBadge}</td>
         <td class="num mono">${fmtNum(sn.in_index)}</td>
         <td class="num mono">${fmtNum(sn.crawled_pages)}</td>
         <td class="num mono">${sn.crawl_errors > 0 ? `<span class="pill pill-err">${sn.crawl_errors}</span>` : "0"}</td>

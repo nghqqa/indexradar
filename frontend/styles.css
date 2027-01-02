@@ -857,6 +857,81 @@ a:hover { text-decoration: underline; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 .empty-state { padding: 28px 16px; text-align: center; color: var(--ink-3); font-size: 13px; }
+
+/* ---------- Weekly Top 3 Actions ---------- */
+.weekly-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.weekly-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 15px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  transition: border-color 0.16s var(--ease), background-color 0.16s var(--ease);
+}
+.weekly-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+.weekly-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.weekly-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+.weekly-kind {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.weekly-dom {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.weekly-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.weekly-detail {
+  font-size: 12.2px;
+  color: var(--ink-2);
+  line-height: 1.5;
+  flex: 1;
+}
+.weekly-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.weekly-metric {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
 .skeleton {
   height: 16px;
   border-radius: 6px;
@@ -873,7 +948,7 @@ a:hover { text-decoration: underline; }
   .metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metric-cell:nth-child(3)::before { display: none; }
   .metric-cell:nth-child(n+3) { border-top: 1px solid var(--border); }
-  .panel-grid.two-col, .panel-grid.split-main { grid-template-columns: 1fr; }
+  .panel-grid.two-col, .panel-grid.split-main, .weekly-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 820px) {
   .login-grid { grid-template-columns: 1fr; gap: 28px; }
